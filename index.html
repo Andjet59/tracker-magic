@@ -526,21 +526,33 @@ details.od{scroll-margin-top:calc(var(--navh,47px) + 70px)}
 <section id="v-importer" hidden>
   <div class="vhead"><div><h2>Récupérer tes parties</h2><p class="lead" id="imp-last"></p></div></div>
   <div class="steps2">
-    <div class="step"><b>1</b><div><strong>Sur endstep.cc</strong>, clique sur ton favori <strong>⇪ Tracker</strong>. Il récupère tout ton historique et tes replays, avec les images des nouvelles cartes, puis les copie.</div></div>
-    <div class="step"><b>2</b><div><strong>Reviens ici</strong> et appuie sur <kbd>Ctrl</kbd> + <kbd>V</kbd> (<kbd>Cmd</kbd> + <kbd>V</kbd> sur Mac). Les parties déjà importées sont ignorées.</div></div>
+    <div class="step"><b>1</b><div><strong>Installe l’extension ⇪ Tracker</strong> dans Chrome (une seule fois, voir ci-dessous).</div></div>
+    <div class="step"><b>2</b><div><strong>Ouvre endstep.cc</strong> : tes nouvelles parties arrivent ici toutes seules, au plus toutes les 20 minutes. Pour forcer une synchro, clique sur l’icône de l’extension pendant que tu es sur endstep.</div></div>
   </div>
-  <textarea id="paste" class="paste" placeholder="Clique ici puis colle (Ctrl+V)&#10;ou dépose des fichiers .esreplay ou .json" aria-label="Zone où coller l'export endstep"></textarea>
-  <div class="row" style="margin:10px 0 16px;align-items:center"><span class="note">Ou :</span><label class="filebtn" for="file">Choisir des fichiers</label><input type="file" id="file" multiple accept=".esreplay,.json,application/gzip,application/json" class="sr"></div>
+  <p id="ext-ok" class="note" hidden>✓ L’extension est installée sur ce navigateur.</p>
   <div id="imp-log" class="box" hidden></div>
   <div id="grp" class="box"></div>
-  <details id="setup" class="box"><summary>Installer le favori « ⇪ Tracker » (une seule fois)</summary>
+  <details id="setup" class="box"><summary>Installer l’extension ⇪ Tracker (une seule fois)</summary>
+    <ol class="help">
+      <li><a class="primary" href="extension-tracker.zip" download>Télécharge l’extension</a>, puis fais un clic droit sur le fichier et choisis <b>Extraire tout</b> : tu obtiens un dossier. Range-le à un endroit où il restera, car Chrome en a besoin.</li>
+      <li>Dans Chrome, tape <code>chrome://extensions</code> dans la barre d’adresse tout en haut, puis appuie sur Entrée.</li>
+      <li>En haut à droite, active le <b>Mode développeur</b>.</li>
+      <li>Clique sur <b>Charger l’extension non empaquetée</b> et choisis le dossier extrait.</li>
+      <li>Ouvre endstep.cc (connecté à ton compte) : après quelques secondes, un encadré confirme l’envoi, et le tracker importe tes parties dans un onglet en arrière-plan.</li>
+    </ol>
+    <p class="note">L’extension lit seulement ton propre historique endstep, depuis ton navigateur, et l’envoie à ce tracker, rien d’autre. Tes parties sont visibles par les membres du groupe. Endstep garde les replays de tes dernières parties pendant un temps limité : ouvre endstep régulièrement pour n’en perdre aucun.</p>
+  </details>
+  <details id="setup-bm" class="box"><summary>Sans l’extension : favori ou fichiers</summary>
     <p id="electron" class="remind" hidden>Ce navigateur n'a pas de barre de favoris. Pour installer le favori, ouvre ce tracker dans Chrome.</p>
+    <p class="note">Si tu ne peux pas installer l’extension, par exemple sur un autre navigateur, utilise le favori : sur endstep, clique sur ⇪ Tracker, puis reviens ici et colle avec Ctrl+V.</p>
     <ol class="help">
       <li>Affiche ta barre de favoris : <kbd>Ctrl</kbd> + <kbd>Maj</kbd> + <kbd>B</kbd> (<kbd>Cmd</kbd> + <kbd>Maj</kbd> + <kbd>B</kbd> sur Mac).</li>
       <li>Glisse ce bouton dans la barre : <a id="bm" class="bm" href="#" draggable="true">⇪ Tracker</a></li>
       <li>Si le glisser ne marche pas : <button id="bm-copy" class="ghost">Copier le code du favori</button> puis fais un clic droit sur la barre de favoris, « Ajouter une page… », nomme-la « ⇪ Tracker » et colle le code dans le champ URL.<textarea id="bm-code" class="code" readonly hidden aria-label="Code du favori"></textarea></li>
     </ol>
     <p class="note">Le favori lit seulement ton propre historique endstep, depuis ton navigateur, et le met dans ton presse-papiers. Les images des cartes viennent de Scryfall (la base de cartes Magic). Une fois collées ici, tes parties sont visibles par les personnes qui ont accès au tracker. Endstep garde les replays de tes dernières parties pendant un temps limité : synchronise régulièrement pour n'en perdre aucun.</p>
+  <textarea id="paste" class="paste" placeholder="Clique ici puis colle (Ctrl+V)&#10;ou dépose des fichiers .esreplay ou .json" aria-label="Zone où coller l'export endstep"></textarea>
+  <div class="row" style="margin:10px 0 16px;align-items:center"><span class="note">Ou :</span><label class="filebtn" for="file">Choisir des fichiers</label><input type="file" id="file" multiple accept=".esreplay,.json,application/gzip,application/json" class="sr"></div>
   </details>
   <details class="box"><summary>Exporter pour Excel, R ou Python</summary>
     <p class="note">Tableaux au format CSV (séparateur point-virgule), avec les filtres actuels.</p>

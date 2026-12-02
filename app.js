@@ -1430,7 +1430,7 @@ async function register(name) {
 }
 const ownerName = () => { const o = S.others.get(''); return (o && o.set && o.set.me) || ''; };
 const askEdit = () => `Demande à ${ownerName() ? esc(ownerName()) : 'la personne qui t’a partagé le tracker'} d’ajouter ton adresse Google au groupe.`;
-const deniedMsg = () => `<span class="neg">Ton accès te permet de voir les stats du groupe, mais pas d’y ajouter tes parties.</span> ${askEdit()} Ensuite, recommence : clique sur ton favori ⇪ Tracker sur endstep, puis fais Ctrl+V ici.`;
+const deniedMsg = () => `<span class="neg">Ton accès te permet de voir les stats du groupe, mais pas d’y ajouter tes parties.</span> ${askEdit()} Ensuite, rouvre endstep.`;
 // images des nouvelles cartes envoyées par le favori : enregistrées comme fichiers du tracker, notées dans meta/img
 async function saveImgs(list) {
   return { added: 0 };
@@ -1576,7 +1576,7 @@ function csvOpp() {
 
 function vImport() {
   const s = S.meta.sync;
-  $('imp-last').innerHTML = s ? `Dernière synchro ${esc(new Date(s.at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }))} · ${plural(M.length, 'match')} · ${plural(G.length, 'partie analysée', 'parties analysées')}.` : 'Aucune synchro pour l’instant. Commence par installer le favori ci-dessous (une seule fois).';
+  $('imp-last').innerHTML = s ? `Dernière synchro ${esc(new Date(s.at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }))} · ${plural(M.length, 'match')} · ${plural(G.length, 'partie analysée', 'parties analysées')}.` : 'Aucune synchro pour l’instant. Commence par installer l’extension ci-dessous (une seule fois).';
   if (!s && !$('setup').dataset.init) { $('setup').open = true; $('setup').dataset.init = 1; }
   $('electron').hidden = !/Electron/i.test(navigator.userAgent);
   const p = S.meta.probe;
@@ -1599,7 +1599,7 @@ function groupCard() {
   let h = `<h3>Le groupe : ${plural(ps.length, 'joueur')}</h3>${groupProgress(1)}${ps.some(p => p.mine) ? '' : '<p>Tu n’as pas encore ajouté de parties.</p>'}<p class="note">Les onglets Cartes et Commandants réunissent les parties de tout le groupe, et une partie jouée entre deux membres n’y compte qu’une fois. L’Historique montre les matchs de chacun ; Mes decks, Mes résultats et Analyse ne montrent que tes parties.</p>`;
   if (S.owner) h += window.siteMembersHtml();
   else if (S.denied || S.canEdit === false) h += `<p class="neg">Ton accès te permet de voir les stats du groupe, mais pas d’y ajouter tes parties. ${askEdit()}</p>`;
-  else h += `<p>Pour ajouter tes parties au groupe, installe le favori ⇪ Tracker ci-dessous, puis synchronise.</p>`;
+  else h += `<p>Pour ajouter tes parties au groupe, installe l’extension ⇪ Tracker ci-dessous, puis ouvre endstep.</p>`;
   return h;
 }
 
@@ -1675,7 +1675,7 @@ function renderNow() {
   for (const k of Object.keys(VIEWS)) $('v-' + k).hidden = k !== v;
   const age = sy && sy.at ? (Date.now() - Date.parse(sy.at)) / DAY : null, rm = $('remind');
   rm.hidden = !(age != null && age >= 2 && v !== 'importer');
-  if (!rm.hidden) rm.innerHTML = `<b>Ta dernière synchro date de ${plural(Math.floor(age), 'jour')}.</b> Endstep efface les replays au bout de quelques jours : clique sur ton favori « ⇪ Tracker » sur endstep, puis fais Ctrl+V ici pour ne perdre aucune partie.`;
+  if (!rm.hidden) rm.innerHTML = `<b>Ta dernière synchro date de ${plural(Math.floor(age), 'jour')}.</b> Endstep efface les replays au bout de quelques jours : ouvre endstep (l’extension synchronise toute seule) pour ne perdre aucune partie.`;
   for (const a of $('nav').children) a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + v);
   const nv = $('nav'), cur = nv.querySelector('[aria-current]');
   if (cur && (cur.offsetLeft < nv.scrollLeft || cur.offsetLeft + cur.offsetWidth > nv.scrollLeft + nv.clientWidth)) nv.scrollLeft = cur.offsetLeft - 24;

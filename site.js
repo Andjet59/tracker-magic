@@ -150,4 +150,7 @@
     } finally { extBusy = false; }
   });
   window.postMessage({ type: 'ESTRACKER_READY' }, location.origin);
+  // l'extension laisse une marque sur la page : on l'affiche dans Importer
+  const extMark = () => { const on = document.documentElement.dataset.esext === '1', p = $('ext-ok'); if (p) p.hidden = !on; if (on && $('setup')) $('setup').open = false; };
+  setTimeout(extMark, 1500); setTimeout(extMark, 4000); document.addEventListener('site-refresh', extMark); window.addEventListener('hashchange', () => setTimeout(extMark, 300));
 })();
