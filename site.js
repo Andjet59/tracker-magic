@@ -130,6 +130,15 @@
     for (const [p, v] of jobs) { try { await refDoc(p).set(v); } catch { bad++; } n++; if (st) st.textContent = `Restauration : ${n} / ${jobs.length}…`; }
     if (st) st.textContent = bad ? `Restauration terminée, ${bad} élément(s) en erreur.` : `Restauration terminée : ${jobs.length} éléments.`;
   });
+  // ---- application installable ----
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+  let instEv = null;
+  const showInst = () => { const b = $('app-inst'); if (b) b.hidden = !instEv; };
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEv = e; showInst(); });
+  window.addEventListener('appinstalled', () => { instEv = null; showInst(); });
+  document.addEventListener('site-refresh', showInst); window.addEventListener('hashchange', () => setTimeout(showInst, 300));
+  document.addEventListener('click', async e => { if (e.target.id !== 'app-btn' || !instEv) return; instEv.prompt(); try { await instEv.userChoice; } catch { } instEv = null; showInst(); });
+
   // ---- extension Chrome : elle dépose les parties lues sur endstep, la page les importe toute seule ----
   let extBusy = false;
   window.addEventListener('message', async e => {
