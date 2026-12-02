@@ -579,13 +579,13 @@ function timeline(g) {
 
 /* ---------- profil du deck ---------- */
 const ccArt = parts => { const p = parts.filter(n => imgUrl(n)).slice(0, 2); return p.length ? `<div class="cc-art${p.length > 1 ? ' two' : ''}">${p.map(n => cardPic(n)).join('')}</div>` : ''; };
-function deckProfile(Gd, R, noArt) {
+function deckProfile(Gd, R, noArt, noCurve) {
   const seen = new Set(); for (const g of Gd) for (const [n, c] of Object.entries(g.cards || {})) if (c.o || c.d != null || c.p != null) seen.add(n);
   const cmdName = bucket(Gd.filter(g => g.myCmd), g => g.myCmd)[0]?.[0] || '';
   const parts = cmdName ? cmdName.split(' + ') : [];
   for (const p of parts) seen.delete(p);
   const known = [...seen].filter(n => CINFO.has(n));
-  let h = '<div class="profile">';
+  let h = `<div class="profile${noCurve ? ' two' : ''}">`;
   // le commandant, dessiné comme une carte
   if (cmdName) {
     const id = identity([cmdName]);
@@ -605,7 +605,7 @@ function deckProfile(Gd, R, noArt) {
         ${multi ? `<p>Relancé au moins une fois dans ${plural(multi, 'partie')}.</p>` : ''}
       </div></div></div>`;
   }
-  h += curveTypes(known, 0);
+  h += curveTypes(known, 0, noCurve);
   return h + '</div>';
 }
 
@@ -639,7 +639,23 @@ function vCartes() {
   const mine = DECKS.map(dn => { const gs = all.filter(g => g.deck === dn), x = wl(gs); return { dn, n: x.n, w: x.w }; }).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 8);
   const chips = mine.length > 1 ? `<div class="dchips" role="tablist" aria-label="Tes decks">${mine.map(x => `<button class="dchip${x.dn === deck ? ' on' : ''}" data-deck="${esc(x.dn)}" role="tab" aria-selected="${x.dn === deck}">${thumb(x.dn.split(' + ')[0])}<span><b>${esc(x.dn.split(' + ').map(c => c.split(',')[0]).join(' + '))}</b><small>${plural(x.n, 'partie')} · ${pc(x.n ? x.w / x.n : null)} de victoires</small></span></button>`).join('')}</div>` : '';
   const nW = rows.filter(weak).length, nP = rows.filter(pil).length;
-  return vhead(esc(deck) + idPips(DECKID.get(deck), 1), lede, hero) + chips + deckProfile(Gd, R, !!hero) + `<h3 class="sec">Carte par carte</h3><div class="card"><div class="ktools">${SRCH('c-q', S.cardQ, 'Filtrer par nom')}<label class="pill${S.cardMin ? ' on' : ''}"><span>Vue au moins</span><select id="c-min">${[0, 3, 5, 10, 20].map(v => `<option value="${v}"${S.cardMin === v ? ' selected' : ''}>${v === 0 ? 'toutes' : v + ' fois'}</option>`).join('')}</select></label><label class="pill chk${S.noLands ? ' on' : ''}"><input type="checkbox" id="c-lands"${S.noLands ? ' checked' : ''}> Masquer les terrains</label>${nW || nP ? `<span class="note">${nP ? plural(nP, 'pilier') : ''}${nP && nW ? ' · ' : ''}${nW ? plural(nW, 'carte', 'cartes') + ' à revoir' : ''}</span>` : ''}</div>
+  // le winrate du joueur avec ce deck, ses 10 dernières parties, et ce qui a changé depuis sa dernière session
+  const dec = Gd.filter(isDec).sort((a, b) => a._t - b._t), wr = dec.length ? dec.filter(g => g.res === 'W').length / dec.length : null;
+  const l10 = dec.slice(-10), w10 = l10.length ? l10.filter(g => g.res === 'W').length / l10.length : null;
+  const snap = loadSnap(), sd = snap && snap.d && snap.d[deck], sn = sd ? dec.length - sd[0] : null, sw = sd ? dec.filter(g => g.res === 'W').length - sd[1] : null;
+  const before = sd && sd[0] ? sd[1] / sd[0] : null, dWr = before != null && wr != null && sn > 0 ? Math.round(100 * (wr - before)) : null;
+  const arrow = v => v == null || !v ? '' : `<span class="dl ${v > 0 ? 'up' : 'dn'}">${v > 0 ? '+' : '−'}${Math.abs(v)} pts</span>`;
+  const kp = `<div class="kpis dk-k"><div class="kpi big"><span>Ton winrate avec ce deck</span><b>${pc(wr)}</b><small>${s.w} victoires, ${s.l} défaites${s.d ? `, ${s.d} nuls` : ''}</small></div>
+    <div class="kpi"><span>Tes 10 dernières parties</span><b>${pc(w10)}</b><small>${l10.filter(g => g.res === 'W').length} victoires sur ${l10.length}${w10 != null && wr != null && dec.length > 10 ? ` · ${arrow(Math.round(100 * (w10 - wr)))} par rapport à ta moyenne` : ''}</small></div>
+    <div class="kpi"><span>Depuis ta dernière session</span><b>${sn > 0 ? `${sw}–${sn - sw}` : '–'}</b><small>${sn > 0 ? `${plural(sn, 'partie')} depuis le ${esc(new Date(snap.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }))}${dWr != null ? ` · winrate ${arrow(dWr) || 'stable'}` : ''}` : sd ? 'pas de nouvelle partie avec ce deck' : 'visible à ta prochaine synchro'}</small></div>
+    <div class="kpi"><span>Tes cartes</span><b>${nP}<small style="display:inline"> pilier${nP > 1 ? 's' : ''}</small></b><small>${plural(nW, 'carte', 'cartes')} à revoir · ${plural(base.filter(r => !r.land && !r.cmd).length, 'sort')} vus</small></div></div>`;
+  // progression : une colonne par session (jour joué), la hauteur = winrate du jour
+  const days = bucket(dec, g => { const t = new Date(g._t); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }).sort((a, b) => a[0] < b[0] ? -1 : 1).slice(-14);
+  const prog = days.length > 1 ? `<div class="card"><h3>Ta progression, session par session</h3><p class="note">Une colonne par jour joué avec ce deck (${days.length > 13 ? 'les 14 derniers' : 'tous'}) : la hauteur est ton winrate ce jour-là, le chiffre en dessous tes victoires–défaites. Le trait pointillé : 50 %.</p><div class="sess" role="img" aria-label="Winrate par session">${days.map(([dk, gs]) => { const w = gs.filter(g => g.res === 'W').length, r = w / gs.length; return `<div class="ss" title="${esc(new Date(dk + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))} : ${w} victoire${w > 1 ? 's' : ''} sur ${gs.length} (${pc(r)})"><span>${pc(r)}</span><div class="sb"><i class="${r >= .5 ? 'w' : 'l'}" style="height:${Math.max(3, 100 * r).toFixed(1)}%"></i></div><small>${esc(new Date(dk + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }))}<br>${w}–${gs.length - w}</small></div>`; }).join('')}</div></div>` : '';
+  // les notes des cartes de ce deck qui ont bougé depuis la dernière session
+  const mv = snap && snap.notes ? base.filter(r => !r.land && !r.cmd && r.pwO).map(r => { const o = snap.notes[r.name]; if (!o) return sn > 0 ? { name: r.name, pw: r.pwO, d: null } : null; const dd = r.pw - o[0]; return dd && r.rel > o[1] ? { name: r.name, pw: r.pwO, d: dd } : null; }).filter(Boolean).sort((a, b) => (b.d == null) - (a.d == null) || Math.abs(b.d) - Math.abs(a.d)).slice(0, 10) : [];
+  const moved = mv.length ? `<div class="card"><h3>Tes cartes qui ont bougé depuis ta dernière session</h3><p class="note">Notes de puissance recalculées avec les nouvelles parties du groupe. Clique sur une carte pour sa fiche.</p><div class="sugs">${mv.map(c => `<button type="button" class="sug" data-cardpop="${esc(c.name)}">${thumb(c.name, 'sm')}<span>${esc(c.name)}</span><b>${c.pw.note}</b>${c.d == null ? '<span class="dl nw">nouvelle</span>' : `<span class="dl ${c.d > 0 ? 'up' : 'dn'}">${c.d > 0 ? '+' : '−'}${Math.abs(c.d)}</span>`}</button>`).join('')}</div></div>` : '';
+  return vhead(esc(deck) + idPips(DECKID.get(deck), 1), lede, hero) + chips + kp + `<div class="dk-two">${prog}${moved}</div>` + `<h3 class="sec">Carte par carte</h3><div class="card"><div class="ktools">${SRCH('c-q', S.cardQ, 'Filtrer par nom')}<label class="pill${S.cardMin ? ' on' : ''}"><span>Vue au moins</span><select id="c-min">${[0, 3, 5, 10, 20].map(v => `<option value="${v}"${S.cardMin === v ? ' selected' : ''}>${v === 0 ? 'toutes' : v + ' fois'}</option>`).join('')}</select></label><label class="pill chk${S.noLands ? ' on' : ''}"><input type="checkbox" id="c-lands"${S.noLands ? ' checked' : ''}> Masquer les terrains</label>${nW || nP ? `<span class="note">${nP ? plural(nP, 'pilier') : ''}${nP && nW ? ' · ' : ''}${nW ? plural(nW, 'carte', 'cartes') + ' à revoir' : ''}</span>` : ''}</div>
     ${rows.length ? `<div class="scroll"><table class="stack sortable pwt" id="c-table"><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div><p class="note">Clique sur une carte pour sa fiche complète, ou sur un titre de colonne pour trier.</p>` : empty('Aucune carte ne correspond.')}</div>
     <details class="card"><summary>Comment lire ce tableau</summary><ul class="help">
       <li><b>Puissance</b> : la note de la carte sur 100, calculée sur toutes les parties du groupe (50 = une carte neutre). C'est la même note que dans Cartes et Deckbuilding. <b>À revoir</b> : note faible avec assez de parties ; <b>Pilier</b> : 60 ou plus sur au moins 10 parties.</li>
@@ -647,7 +663,8 @@ function vCartes() {
       <li><b>Avec ce deck</b> : ton winrate avec ce deck dans les parties où tu as vu la carte (en main ou jouée). « sur 12 » = sur 12 parties.</li>
       <li><b>Main de départ / Piochée</b> : ton winrate quand la carte était dans ta main de départ (après les mulligans), ou arrivée en main pendant la partie.</li>
       <li><b>Jouée quand vue</b> : part des parties où, après avoir vu la carte, tu l'as jouée ; le reste du temps, elle est restée dans ta main.</li>
-      <li>Le tracker ne connaît pas ta liste : une carte compte comme présente entre la première et la dernière partie où tu l'as vue. L'écart vue / pas vue et le détail sont dans la fiche de chaque carte.</li></ul></details>`;
+      <li>Le tracker ne connaît pas ta liste : une carte compte comme présente entre la première et la dernière partie où tu l'as vue. L'écart vue / pas vue et le détail sont dans la fiche de chaque carte.</li></ul></details>
+    <h3 class="sec">Ton commandant et ta liste</h3>${deckProfile(Gd, R, !!hero, 1)}`;
 }
 
 /* ---------- adversaires ---------- */
@@ -1007,9 +1024,11 @@ function deckGauge(cards, cmds, PM) {
 // l'état des notes juste avant une synchro, pour montrer ensuite ce qui a changé
 function saveSnap() {
   try {
+    const old = loadSnap(); if (old && old.at && Date.now() - Date.parse(old.at) < 6 * 3600e3 && old.d) return;
+    const d = {}; for (const g of GF()) { const o = d[g.deck] || (d[g.deck] = [0, 0]); if (isDec(g)) { o[0]++; if (g.res === 'W') o[1]++; } }
     const PM = powerMap(), notes = {}; for (const [n, e] of PM) notes[n] = [e.pw.note, e.pw.rel];
     const g = {}; for (const d of deckSources()) g[d.id] = deckGauge([...d.cards], d.cmd.split(' + '), PM);
-    localStorage.setItem('estk-snap', JSON.stringify({ at: new Date().toISOString(), games: POOL.filter(x => !x._px).length, notes, g }));
+    localStorage.setItem('estk-snap', JSON.stringify({ at: new Date().toISOString(), games: POOL.filter(x => !x._px).length, notes, g, d }));
   } catch { }
 }
 const loadSnap = () => { try { return JSON.parse(localStorage.getItem('estk-snap') || 'null'); } catch { return null; } };
@@ -1076,9 +1095,9 @@ function vDeck() {
 }
 
 /* ---------- decks adverses ---------- */
-function curveTypes(names, opp) {
+function curveTypes(names, opp, noCurve) {
   let h = '';
-  const nl = names.filter(n => CINFO.get(n)[1] !== 1 && typeof CINFO.get(n)[0] === 'number');
+  const nl = noCurve ? [] : names.filter(n => CINFO.get(n)[1] !== 1 && typeof CINFO.get(n)[0] === 'number');
   if (nl.length) {
     const b = [0, 1, 2, 3, 4, 5, 6].map(k => nl.filter(n => Math.min(6, Math.round(CINFO.get(n)[0])) === k).sort()), mx = Math.max(1, ...b.map(x => x.length));
     h += `<div class="card"><h3>Coût moyen ${opp ? 'de ses' : 'de tes'} sorts\u00a0: ${f1(avg(nl.map(n => CINFO.get(n)[0])))}</h3><p class="note">Courbe de mana des ${plural(nl.length, 'carte')} hors terrains ${opp ? 'vues dans ce deck' : 'que tu as vues'}. Survole une barre pour voir les cartes.</p>
