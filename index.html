@@ -17,13 +17,13 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 a{color:var(--acc)}
 .band{background:var(--frame);color:#f2f3f5;padding:14px max(4vw,16px) 8px}
-.brand{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;max-width:1240px;margin:0 auto}
+.brand{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;max-width:1640px;margin:0 auto}
 .brand h1{font:700 25px/1.1 Spectral,Georgia,serif;letter-spacing:-.01em;margin:0}
 .brand .sync{margin-left:auto;font-size:13px;color:#aab0ba}
 /* onglets : collés en haut de l'écran pendant le défilement */
 .tabs{position:sticky;top:0;z-index:8;background:var(--frame);padding:0 max(4vw,16px)}
 #nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1 1 auto;min-width:0;-webkit-overflow-scrolling:touch}
-.tabs-in{display:flex;align-items:center;gap:12px;max-width:1240px;margin:0 auto}
+.tabs-in{display:flex;align-items:center;gap:12px;max-width:1640px;margin:0 auto}
 .gs{position:relative;flex:none}
 .gs-btn{display:none;min-height:0;width:38px;height:38px;padding:0;border-radius:50%;border:1px solid #3a3f49;background:#23272f;color:#e6e8ec;place-items:center}
 .gs-box{position:relative;display:flex;align-items:center;gap:8px;height:36px;padding:0 10px 0 12px;border:1px solid #3a3f49;border-radius:999px;background:#23272f;color:#aab0ba}
@@ -109,7 +109,7 @@ table.stack td .dv{display:flex;flex-direction:column-reverse;align-items:stretc
 .brand .mc{margin:0}.brand .m{width:20px;height:20px;font-size:12px}
 /* filtres : une rangée de pastilles, collée sous les onglets ; une pastille modifiée passe en bleu */
 .filters{position:sticky;top:var(--navh,47px);z-index:7;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:8px max(4vw,16px)}
-.f-in{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:1240px;margin:0 auto}
+.f-in{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:1640px;margin:0 auto}
 label.pill,.pill{position:relative;display:inline-flex;align-items:center;gap:7px;flex:none;min-height:40px;margin:0;padding:0 30px 0 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:14px;font-weight:500;color:var(--mut);white-space:nowrap;cursor:pointer}
 .pill::after{content:'';position:absolute;right:14px;top:50%;width:6px;height:6px;margin-top:-5px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);pointer-events:none}
 .pill select{appearance:none;-webkit-appearance:none;field-sizing:content;border:0;background:none;margin:0;padding:0;min-height:38px;width:auto;max-width:15em;font-size:15px;font-weight:600;color:var(--ink);text-overflow:ellipsis;cursor:pointer}
@@ -129,7 +129,7 @@ button.pill:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}
 .pill.srch input:focus-visible{outline:none}
 .pill.srch svg{flex:none}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-main{max-width:1240px;margin:0 auto;padding:26px max(4vw,16px) 64px}
+main{max-width:1640px;margin:0 auto;padding:26px max(4vw,16px) 64px}
 .vhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 40px;align-items:end;margin:0 0 22px}
 .vhead h2{font:700 clamp(30px,4.2vw,46px)/1.06 Spectral,Georgia,serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
 .lede{font-size:17px;color:var(--mut);margin:10px 0 0;max-width:68ch}
@@ -501,6 +501,7 @@ details.od{scroll-margin-top:calc(var(--navh,47px) + 70px)}
 #site-gate[hidden]{display:none}
 #site-gate .sg-box{max-width:420px;text-align:center}
 #site-gate .sg-box button{margin:8px 4px;padding:10px 16px;font-size:16px}
+@media(min-width:1200px){#v-importer:not([hidden]){display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 20px;align-items:start}#v-importer>.vhead,#v-importer>.steps2,#v-importer>#imp-log,#v-importer>#ext-ok{grid-column:1/-1}#v-importer>#grp{grid-column:1;grid-row:span 8}#v-importer>details,#v-importer>#app-inst{grid-column:2}}
 #site-user{text-align:right;font-size:12px;opacity:.75;padding:4px 12px}
 #site-user .link,.link{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:0 4px}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent.replace(/[▲▼]/g,'').trim()||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
