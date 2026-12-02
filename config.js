@@ -1,1 +1,1 @@
-window.FIREBASE_CONFIG = null;
+window.FIREBASE_CONFIG = {"apiKey":"AIzaSyCeur_eaVVbHeVDQDekddaoTOQu9ePssHY","authDomain":"tracker-magic.firebaseapp.com","projectId":"tracker-magic","storageBucket":"tracker-magic.firebasestorage.app","messagingSenderId":"718194762646","appId":"1:718194762646:web:256cfb96f72391a916b3b7"};
