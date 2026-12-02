@@ -497,6 +497,14 @@ details.od{scroll-margin-top:calc(var(--navh,47px) + 70px)}
 @media(max-width:760px){.vhead.hero{grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px}.hero-b{width:92px}.hero-c.two .hero-b{width:64px}.hero-c{gap:6px}}
 @media(max-width:640px){.dc{grid-template-columns:minmax(0,1fr);gap:14px;padding:16px}.dc-pic{width:min(230px,70vw);margin:0 auto}.dc h2{font-size:25px;margin-right:44px}.dc .fiche{grid-template-columns:minmax(0,1fr)}#dlg{width:calc(100vw - 12px);max-height:calc(100dvh - 12px);border-radius:14px}.hand.img{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.cc-art .ci{width:76px}.cc-art.two .ci{width:60px}}
 @media(max-width:600px){ol.rank li{grid-template-columns:1.8em auto minmax(0,1fr)}ol.rank li .rs{grid-column:3}.fiche.wp{grid-template-columns:minmax(0,1fr)}.fiche.wp>div:first-child{grid-row:auto}.fpic{width:min(200px,60vw);margin:0 auto}.ktools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 6px;padding:2px 16px 4px}.ktools::-webkit-scrollbar{display:none}.ktools .note{display:none}.pill select{font-size:16px}.th{--w:40px}.thp{--w:40px}}
+.dchips{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 18px}
+.dchip{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:inherit;cursor:pointer;text-align:left;font:inherit}
+.dchip:hover{border-color:var(--acc)}
+.dchip.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.dchip span{display:flex;flex-direction:column;line-height:1.25}
+.dchip b{font-size:14px}.dchip small{font-size:12px;opacity:.75}
+#c-table .vd{font-size:12px;padding:1px 8px;margin-left:6px}#c-table td{vertical-align:middle}
+@media(max-width:600px){.dchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:0 16px}.dchip{flex:none}}
 #site-gate{position:fixed;inset:0;z-index:50;background:var(--bg,#fff);display:grid;place-items:center;padding:24px}
 #site-gate[hidden]{display:none}
 #site-gate .sg-box{max-width:420px;text-align:center}
