@@ -30,7 +30,7 @@ const S = { db: null, mb: new Map(), rp: new Map(), meta: {}, got: new Set(), f:
   side: 'all', kType: 'nl', kCol: '', kMin: 1, kQ: '', ks: { k: 'pwv', d: -1 }, hs: { k: 'hs', d: -1 }, kAll: false, kView: (() => { try { return localStorage.getItem('estk-kv') === 'hand' ? 'hand' : 'play'; } catch { return 'play'; } })(), openCard: '', openDecks: new Set(),
   // le groupe : chaque ami enregistre ses parties sous p/<son id>/, le propriétaire du tracker à la racine
   uid: null, owner: true, pfx: '', me: '', canEdit: null, denied: false, reg: new Map(), others: new Map() };
-let M = [], G = [], byMid = new Map(), DECKS = [], ALLDECKS = [], FMTS = [], hidden = new Set(), IGN = new Set(), KEEP = new Set(), QUICK = 4;
+let M = [], G = [], byMid = new Map(), DECKS = [], ALLDECKS = [], FMTS = [], hidden = new Set(), IGN = new Set(), KEEP = new Set(), QUICK = 2;
 let POOL = [], PLAYERS = []; // parties de tout le groupe (une partie entre deux membres comptée une fois) ; ses joueurs
 let DECKNAMES = [], DNAMES = new Map(), cmdOfName = () => null; // noms de deck endstep ; deck (commandant) -> noms endstep
 let CINFO = new Map(), DECKID = new Map(); // carte -> [cmc, terrain, types, coût, couleur] ; deck -> couleurs de ses commandants
@@ -226,9 +226,10 @@ function buildSet(mbM, rpM, meta) {
   const prefs = meta.prefs || {};
   const IGN = new Set(Array.isArray(prefs.ignoreDecks) ? prefs.ignoreDecks : DECKNAMES.filter(d => /^untitled\b/i.test(d)));
   const KEEP = new Set(Array.isArray(prefs.keep) ? prefs.keep : []);
-  // abandon rapide : tu abandonnes avant ton tour QUICK (deck en test, erreur de jeu…) ; 0 = désactivé
-  const QUICK = Number.isInteger(prefs.quick) ? prefs.quick : 4;
-  const quick = g => QUICK > 0 && g.res === 'L' && g.end === 'abandon' && g.turns && rnd(g.turns) <= QUICK;
+  // abandon rapide : en partie normale (non classée), tu abandonnes au plus tard à ton tour QUICK (deck en test…) ; 0 = désactivé
+  // réglage v2 (quickV) : avant, la limite par défaut était 4 et valait aussi en classé
+  const QUICK = prefs.quickV === 2 && Number.isInteger(prefs.quick) ? prefs.quick : 2;
+  const quick = g => QUICK > 0 && g.res === 'L' && g.end === 'abandon' && g.turns && rnd(g.turns) <= QUICK && ((g.m && g.m.stakes) || g.stakes) !== 'ranked';
   for (const m of M) {
     const a = Date.parse(m.createdAt || ''), b = Date.parse(m.endedAt || '');
     m._dur = a && b && b >= a ? (b - a) / 1000 : null;
@@ -539,7 +540,7 @@ function ignoredNote() {
   const byDeck = bucket(L.filter(m => m._junk === 'deck'), m => m.deckName || m._deck), ng = L.filter(m => m._junk === 'nogame').length, rq = L.filter(m => m._junk === 'rapide').length, hd = L.filter(m => !m._junk).length;
   const parts = byDeck.map(([d, l]) => `${plural(l.length, 'match')} avec le deck «\u00a0${esc(d)}\u00a0»`);
   if (ng) parts.push(`${plural(ng, 'match')} sans jeu (abandon immédiat)`);
-  if (rq) parts.push(`${plural(rq, 'abandon rapide', 'abandons rapides')} (avant ton tour ${QUICK + 1})`);
+  if (rq) parts.push(`${plural(rq, 'abandon rapide', 'abandons rapides')} (partie normale, avant ton tour ${QUICK + 1})`);
   if (hd) parts.push(`${plural(hd, 'match masqué', 'matchs masqués')} par toi`);
   return `<p class="note ign">Non comptés : ${parts.join(', ')}. <a href="#historique" data-showhid>Voir ou changer</a></p>`;
 }
@@ -666,7 +667,7 @@ function deckProfile(Gd, R, noArt, noCurve) {
 function topDeck(list) { const b = bucket(list || GF(), g => g.deck); return b.length ? b[0][0] : ''; }
 // une ligne par carte d'un de tes decks (tes mains seulement) : vue, main de départ, piochée, jouée, pas vue (même calcul que l'onglet Cartes, voir handStats)
 function cardRows(Gd, R) {
-  return handStats(handSides(Gd, 'me', R || cmdRatings(RF()))).map(h => ({ name: h.name, cmd: h.cmd, land: h.land, seen: h.hn, seenPct: h.seenPct, seenWr: h.hwr, notSeen: h.nn, notWr: h.nwr, delta: h.iwd, p: h.ip, oh: h.on, ohWr: h.owr, gd: h.gn, gdWr: h.gwr, pl: h.pn, plWr: h.pwr, td: h.tdv, tp: h.tpv, dead: h.deadR, cast: h.cast, seenNd: h.seen.nd, ohNd: h.oh.nd, gdNd: h.gd.nd, hs: h.hs, hp: h.hp }));
+  return handStats(handSides(Gd, 'me', R || cmdRatings(RF()))).map(h => ({ name: h.name, cmd: h.cmd, land: h.land, seen: h.hn, seenPct: h.seenPct, seenWr: h.hwr, notSeen: h.nn, notWr: h.nwr, delta: h.iwd, p: h.ip, oh: h.on, ohWr: h.owr, ohPWr: h.ohP.nd ? h.ohP.w / h.ohP.nd : null, ohPNd: h.ohP.nd, ohDWr: h.ohD.nd ? h.ohD.w / h.ohD.nd : null, ohDNd: h.ohD.nd, gd: h.gn, gdWr: h.gwr, pl: h.pn, plWr: h.pwr, td: h.tdv, tp: h.tpv, dead: h.deadR, cast: h.cast, seenNd: h.seen.nd, ohNd: h.oh.nd, gdNd: h.gd.nd, hs: h.hs, hp: h.hp }));
 }
 function vCartes() {
   const all = GF();
@@ -686,9 +687,9 @@ function vCartes() {
   const rows = base.filter(r => (!q || r.name.toLowerCase().includes(q)) && r.seen >= S.cardMin && !(S.noLands && r.land));
   const k = S.cs.k, d = S.cs.d;
   rows.sort((a, b) => k === 'name' ? d * a.name.localeCompare(b.name) : (d * ((a[k] ?? -9) - (b[k] ?? -9)) || b.seen - a.seen));
-  const cols = [['name', 'Carte', ''], ['pw', 'Puissance', 'n', 'Note de la carte sur 100, d’après toutes les parties du groupe (50 = neutre)'], ['rel', 'Fiabilité', '', 'Nombre de parties derrière la note'], ['dpv', 'Dans ce deck', 'n', 'La même note, calculée seulement sur les parties de ce deck'], ['ohWr', 'Main de départ', 'n', 'Ton winrate quand la carte était dans ta main de départ'], ['gdWr', 'Piochée', 'n', 'Ton winrate quand tu l’as piochée en cours de partie'], ['cast', 'Jouée quand vue', 'n', 'Part des parties où, après l’avoir vue, tu l’as jouée']];
+  const cols = [['name', 'Carte', ''], ['pw', 'Puissance', 'n', 'Note de la carte sur 100, d’après toutes les parties du groupe (50 = neutre)'], ['rel', 'Fiabilité', '', 'Nombre de parties derrière la note'], ['dpv', 'Dans ce deck', 'n', 'La même note, calculée seulement sur les parties de ce deck'], ['ohPWr', 'Main de départ<br><small>on the play</small>', 'n', 'Ton winrate quand la carte était dans ta main de départ et que tu commençais'], ['ohDWr', 'Main de départ<br><small>on the draw</small>', 'n', 'Ton winrate quand la carte était dans ta main de départ et que tu jouais en second'], ['gdWr', 'Piochée', 'n', 'Ton winrate quand tu l’as piochée en cours de partie'], ['cast', 'Jouée quand vue', 'n', 'Part des parties où, après l’avoir vue, tu l’as jouée']];
   const th = cols.map(([key, t, c, tip]) => `<th class="${c}" data-k="${key}"${tip ? ` title="${tip}"` : ''} aria-sort="${k === key ? (d > 0 ? 'ascending' : 'descending') : 'none'}" tabindex="0">${t}${k === key ? (d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('');
-  const body = rows.map(r => `<tr${r.cmd ? ' class="cmdrow"' : ''}><td class="nm"><div class="nmw cp" data-cardpop="${esc(r.name)}" tabindex="0">${thumb(r.name)}<div><span class="cn">${tailPips(r.name, costPips(r.name))}</span>${r.cmd ? '<span class="tag">commandant</span>' : ''}${weak(r) ? '<span class="vd v1">À revoir</span>' : pil(r) ? '<span class="vd v3">Pilier</span>' : ''}<small class="ty">${esc(r.land ? 'Terrain' : tyClassFr(r.tcls) || 'Type inconnu')}${r.cmc != null && !r.land ? ` · coût ${r.cmc}` : ''} · vue ${plural(r.seen, 'fois', 'fois')} (${pc(r.seenPct)} de tes parties)</small></div></div></td><td class="n">${r.pwO ? pwB(r.pwO) : '<small>pas de données</small>'}</td><td>${r.pwO ? `${stars(r.pwO.stars, r.pwO.rel)}<small class="rel">${plural(r.pwO.rel, 'partie')} · entre ${r.pwO.lo} et ${r.pwO.hi}</small>` : ''}</td><td class="n">${dpCell(r.dp)}</td><td class="n">${wrB(r.ohWr, r.ohNd)}</td><td class="n">${wrB(r.gdWr, r.gdNd)}</td><td class="n">${prB(r.cast)}</td></tr>`).join('');
+  const body = rows.map(r => `<tr${r.cmd ? ' class="cmdrow"' : ''}><td class="nm"><div class="nmw cp" data-cardpop="${esc(r.name)}" tabindex="0">${thumb(r.name)}<div><span class="cn">${tailPips(r.name, costPips(r.name))}</span>${r.cmd ? '<span class="tag">commandant</span>' : ''}${weak(r) ? '<span class="vd v1">À revoir</span>' : pil(r) ? '<span class="vd v3">Pilier</span>' : ''}<small class="ty">${esc(r.land ? 'Terrain' : tyClassFr(r.tcls) || 'Type inconnu')}${r.cmc != null && !r.land ? ` · coût ${r.cmc}` : ''} · vue ${plural(r.seen, 'fois', 'fois')} (${pc(r.seenPct)} de tes parties)</small></div></div></td><td class="n">${r.pwO ? pwB(r.pwO) : '<small>pas de données</small>'}</td><td>${r.pwO ? `${stars(r.pwO.stars, r.pwO.rel)}<small class="rel">${plural(r.pwO.rel, 'partie')} · entre ${r.pwO.lo} et ${r.pwO.hi}</small>` : ''}</td><td class="n">${dpCell(r.dp)}</td><td class="n">${wrB(r.ohPWr, r.ohPNd)}</td><td class="n">${wrB(r.ohDWr, r.ohDNd)}</td><td class="n">${wrB(r.gdWr, r.gdNd)}</td><td class="n">${prB(r.cast)}</td></tr>`).join('');
   const lede = `${plural(s.n, 'partie analysée', 'parties analysées')}, ${pc(s.n ? s.w / s.n : null)} de victoires.${(t => t ? ` Ta carte la plus sûre : <b>${esc(t.name)}</b> (${t.pwO.note}/100, ${rangeTxt(t.pwO)}).` : ' Aucune carte ne se détache encore de façon sûre : il faut plus de parties.')(base.filter(r => !r.cmd && !r.land && r.pwO && r.pwO.sure > 0).sort((a, b) => b.pwO.lo - a.pwO.lo)[0])}${DNAMES.get(deck) && DNAMES.get(deck).size ? ` Sur endstep : ${dnames(deck)}.` : ''}`;
   const hero = heroPic(deck);
   // choix rapide du deck : tes decks les plus joués, en vignettes
@@ -718,7 +719,7 @@ function vCartes() {
       <li><b>Puissance</b> : la note de la carte sur 100, calculée sur toutes les parties du groupe (50 = une carte neutre). C'est la même note que dans Cartes et Deckbuilding. <b>Pilier</b> et <b>À revoir</b> : seulement quand toute la fourchette de la note est au-dessus (ou au-dessous) de 50, c’est-à-dire quand l’écart ne peut plus venir du hasard. La fourchette est dans la colonne Fiabilité.</li>
       <li><b>Fiabilité</b> : ★ à partir de 5 parties, ★★ 15, ★★★ 30, ★★★★ 60, ★★★★★ 100. Moins il y a d'étoiles, plus la note peut encore bouger.</li>
       <li><b>Dans ce deck</b> : la même note, mais calculée seulement sur les parties de ce deck. Une carte peut être bonne en général et moins bonne ici (ou l’inverse), mais avec peu de parties l’écart vient le plus souvent du hasard. Le tracker la marque <b>Différente ici</b> seulement quand l’écart avec le reste du groupe est trop grand pour être du hasard (en tenant compte du nombre de cartes comparées) ; Pilier et À revoir suivent alors la note de ce deck. Sinon, ils suivent la note du groupe, plus fiable car calculée sur plus de parties.</li>
-      <li><b>Main de départ / Piochée</b> : ton winrate quand la carte était dans ta main de départ (après les mulligans), ou arrivée en main pendant la partie.</li>
+      <li><b>Main de départ · play / draw</b> : ton winrate quand la carte était dans ta main de départ (après les mulligans), selon que tu commençais (on the play) ou jouais en second (on the draw). Certaines cartes valent beaucoup plus d’un côté que de l’autre (accélération de mana on the play, pioche on the draw).</li><li><b>Piochée</b> : ton winrate quand elle est arrivée en main pendant la partie.</li>
       <li><b>Jouée quand vue</b> : part des parties où, après avoir vu la carte, tu l'as jouée ; le reste du temps, elle est restée dans ta main.</li>
       <li>Le tracker ne connaît pas ta liste : une carte compte comme présente entre la première et la dernière partie où tu l'as vue. L'écart vue / pas vue et le détail sont dans la fiche de chaque carte.</li></ul></details>
     <h3 class="sec">Ton commandant et ta liste</h3>${deckProfile(Gd, R, !!hero, 1)}`;
@@ -833,7 +834,7 @@ function handSides(Gf, side, R) {
     const role = mine ? 'me' : 'opp';
     if (side !== 'all' && role !== side) return;
     const me = sd === 'me', deck = me ? g.deck : oppDeck(g), dec = isDec(g);
-    out.push({ g, role, deck, dec, win: me ? g.res === 'W' : g.res === 'L', pe: dec ? pe(g, sd) : null, cards, t: g._t || 0,
+    out.push({ g, role, deck, dec, win: me ? g.res === 'W' : g.res === 'L', pe: dec ? pe(g, sd) : null, cards, t: g._t || 0, play: me ? g.play : g.play === 'play' ? 'draw' : g.play === 'draw' ? 'play' : '',
       pk: (mine ? '\u0001' : normName(me ? g.meName : g.opp)) + '|' + deck });
   };
   const known = cards => !!cards && Object.values(cards).some(c => c && (c.o || c.d != null));
@@ -854,7 +855,7 @@ function handStats(sides) {
     for (const x of [s.g.myCmd, s.g.oppCmd]) for (const c of String(x || '').split(' + ')) if (c) cmds.add(c);
   }
   const z0 = () => ({ n: 0, nd: 0, w: 0 }), inc = (o, s) => { o.n++; if (s.dec) { o.nd++; if (s.win) o.w++; } };
-  const get = n => { let r = m.get(n); if (!r) m.set(n, r = { name: n, dg: 0, me: 0, opp: 0, seen: z0(), oh: z0(), gd: z0(), pl: z0(), ns: z0(), e: 0, ev: 0, dead: 0, td: [], tp: [], decks: new Set() }); return r; };
+  const get = n => { let r = m.get(n); if (!r) m.set(n, r = { name: n, dg: 0, me: 0, opp: 0, seen: z0(), oh: z0(), ohP: z0(), ohD: z0(), gd: z0(), pl: z0(), ns: z0(), e: 0, ev: 0, dead: 0, td: [], tp: [], decks: new Set() }); return r; };
   for (const l of by.values()) {
     l.sort((a, b) => a.t - b.t);
     const first = new Map(), last = new Map();
@@ -868,7 +869,7 @@ function handStats(sides) {
         if (!seenC(c)) { inc(r.ns, s); continue; }
         inc(r.seen, s); r[s.role]++;
         if (s.dec) { r.e += s.pe; r.ev += s.pe * (1 - s.pe); }
-        if (c.o) inc(r.oh, s); else if (c.d != null) inc(r.gd, s);
+        if (c.o) { inc(r.oh, s); if (s.play === 'play') inc(r.ohP, s); else if (s.play === 'draw') inc(r.ohD, s); } else if (c.d != null) inc(r.gd, s);
         if (c.d != null) r.td.push(rnd(c.d));
         if (c.p != null) { inc(r.pl, s); r.tp.push(rnd(c.p)); } else r.dead++;
       }
@@ -951,7 +952,7 @@ function cardFiche(r, Gf, pic, h) {
   if (h && h.seen.n) {
     const hr = (t, o) => `<tr><td>${t}</td><td class="n">${o.n}</td><td class="n">${wrB(o.nd ? o.w / o.nd : null, o.nd, 1)}</td></tr>`;
     const ln = [h.iwd != null ? `écart vue / pas vue : <b>${pts(h.iwd)}</b>${sig(h.ip)}` : '', h.cast != null ? `jouée dans ${pc(h.cast)} des parties où elle est vue` : '', ''].filter(Boolean).join(' ; ');
-    hb = `<h4 title="Les replays cachent la main adverse : ces chiffres viennent des mains des joueurs qui importent leurs parties.">Quand elle passe par la main</h4><p class="note">Seulement les mains connues : les tiennes et celles de tes amis. Les replays cachent la main de tes adversaires, donc leurs parties ne comptent pas ici.</p><div class="scroll"><table class="mini-t"><thead><tr><th><span class="sr-only">Situation</span></th><th class="n">Parties</th><th class="n">Gagne</th></tr></thead><tbody>${hr('Vue', h.seen)}${hr('En main de départ', h.oh)}${hr('Piochée', h.gd)}${hr('Jouée', h.pl)}${h.ns.n ? hr('Pas vue (même deck)', h.ns) : ''}</tbody></table></div>${ln ? `<p class="note">${ln.charAt(0).toUpperCase() + ln.slice(1)}.</p>` : ''}`;
+    hb = `<h4 title="Les replays cachent la main adverse : ces chiffres viennent des mains des joueurs qui importent leurs parties.">Quand elle passe par la main</h4><p class="note">Seulement les mains connues : les tiennes et celles de tes amis. Les replays cachent la main de tes adversaires, donc leurs parties ne comptent pas ici.</p><div class="scroll"><table class="mini-t"><thead><tr><th><span class="sr-only">Situation</span></th><th class="n">Parties</th><th class="n">Gagne</th></tr></thead><tbody>${hr('Vue', h.seen)}${hr('En main de départ', h.oh)}${h.ohP.n ? hr('… on the play', h.ohP) : ''}${h.ohD.n ? hr('… on the draw', h.ohD) : ''}${hr('Piochée', h.gd)}${hr('Jouée', h.pl)}${h.ns.n ? hr('Pas vue (même deck)', h.ns) : ''}</tbody></table></div>${ln ? `<p class="note">${ln.charAt(0).toUpperCase() + ln.slice(1)}.</p>` : ''}`;
   }
   const im = pic ? cardPic(r.name) : '';
   return `<div class="fiche${im ? ' wp' : ''}">${im ? `<div class="fpic">${im}</div>` : ''}<div>${f.join('')}</div><div>${dt || hb}</div><div>${dt ? hb : ''}</div></div>`;
@@ -1425,8 +1426,8 @@ function vHist() {
   h += pick;
   if (!items.length) return h + empty('Aucun match pour ce choix.');
   if (cur && cur.mine) h += `<details class="box" id="h-set"${S.setOpen ? ' open' : ''}><summary>Parties non comptées${nOff ? ` (${plural(nOff, 'match')})` : ''}</summary>
-    <p class="note">Ne sont pas comptés dans tes stats : les matchs sans jeu (moins de 3 minutes, ou fini en 2 tours sans presque rien jouer), tes abandons rapides, les decks cochés ci-dessous, et les matchs que tu masques toi-même.</p>
-    <div class="row"><label class="pill"><span>Abandons rapides</span><select id="h-quick">${[[0, 'toujours comptés'], [2, 'non comptés jusqu’au tour 2'], [3, 'non comptés jusqu’au tour 3'], [4, 'non comptés jusqu’au tour 4'], [5, 'non comptés jusqu’au tour 5']].map(([v, t]) => `<option value="${v}"${v === QUICK ? ' selected' : ''}>${t}</option>`).join('')}</select></label><span class="note">Quand tu abandonnes tôt (deck en test, erreur de jeu), la manche ne fausse pas tes stats. Un abandon de l’adversaire compte toujours.</span></div>
+    <p class="note">Ne sont pas comptés dans tes stats : les matchs sans jeu (moins de 3 minutes, ou fini en 2 tours sans presque rien jouer), tes abandons rapides en partie normale, les decks cochés ci-dessous, et les matchs que tu masques toi-même.</p>
+    <div class="row"><label class="pill"><span>Abandons rapides</span><select id="h-quick">${[[0, 'toujours comptés'], [1, 'non comptés avant le tour 2'], [2, 'non comptés avant le tour 3'], [3, 'non comptés avant le tour 4'], [4, 'non comptés avant le tour 5']].map(([v, t]) => `<option value="${v}"${v === QUICK ? ' selected' : ''}>${t}</option>`).join('')}</select></label><span class="note">En partie normale (non classée), quand tu abandonnes tôt (deck en test, erreur de jeu), la manche ne fausse pas tes stats. Les parties classées et les abandons de l’adversaire comptent toujours.</span></div>
     ${DECKNAMES.length ? `<div class="row"><span class="note">Noms de deck ignorés :</span>${DECKNAMES.map(d => `<label class="chk"><input type="checkbox" data-igdeck="${esc(d)}"${IGN.has(d) ? ' checked' : ''}> ${esc(d)}</label>`).join('')}</div>` : ''}
   </details>
   <div class="row" style="margin-bottom:4px"><label class="chk"><input type="checkbox" id="h-hid"${S.showHidden ? ' checked' : ''}> Afficher aussi les matchs non comptés</label></div>`;
@@ -1555,7 +1556,7 @@ function normMatch(m) {
 }
 // l'espace de données du joueur : la racine pour le propriétaire du tracker, p/<son id>/ pour un ami
 const col = n => S.db.collection(S.pfx + n);
-function savePrefs(patch) { return write(col('meta').doc('prefs'), Object.assign({ ignoreDecks: [...IGN], keep: [...KEEP], quick: QUICK }, patch)); }
+function savePrefs(patch) { return write(col('meta').doc('prefs'), Object.assign({ ignoreDecks: [...IGN], keep: [...KEEP], quick: QUICK, quickV: 2 }, patch)); }
 async function write(ref, data) {
   for (let i = 0; ; i++) {
     try { return await ref.set(data); }
@@ -1902,7 +1903,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'c-lands') { S.noLands = e.target.checked; render(); }
   if (e.target.id === 'o-danger') { S.oppDanger = e.target.checked; render(); }
   if (e.target.id === 'h-hid') { S.showHidden = e.target.checked; render(); }
-  if (e.target.id === 'h-quick' && S.db) { const q = parseInt(e.target.value, 10) || 0; S.setOpen = true; savePrefs({ quick: q }).then(() => toast(q ? `Abandons jusqu’au tour ${q} retirés des stats` : 'Abandons rapides de nouveau comptés'), () => toast('Échec, réessaie')); }
+  if (e.target.id === 'h-quick' && S.db) { const q = parseInt(e.target.value, 10) || 0; S.setOpen = true; savePrefs({ quick: q }).then(() => toast(q ? `Abandons avant le tour ${q + 1} retirés des stats` : 'Abandons rapides de nouveau comptés'), () => toast('Échec, réessaie')); }
   if (e.target.id === 'h-p') { S.histP = e.target.value; S.histN = 60; render(); }
   if (e.target.id === 'd-src') { S.dSrc = e.target.value; try { localStorage.setItem('estk-dsrc', S.dSrc); } catch { } render(); }
   if (e.target.dataset && e.target.dataset.igdeck != null && S.db) {
