@@ -52,10 +52,43 @@ const cnt = (arr, f) => { const o = new Map(); for (const x of arr) { const v = 
 // cartes cachées : endstep envoie la main adverse (et les cartes face cachée) sous le nom « Hidden card » ; les replays lus
 // avant la lecture 7 en contiennent encore, on les retire à l'affichage
 const HIDDEN = /^(hidden|face[- ]?down|unknown) card$/i, hiddenCard = n => typeof n === 'string' && HIDDEN.test(n.trim());
+// identité de couleur des commandants (Scryfall) : une carte hors de l'identité du commandant d'un joueur ne vient pas de
+// son deck (sort volé par Commandeer, carte adverse lancée grâce à Dauthi Voidwalker, copie…) : elle n'est pas comptée pour lui.
+// Les commandants inconnus sont demandés à Scryfall au chargement (ciFetch) ; en attendant, rien n'est filtré pour eux.
+const CI_SEED = {"Aminatou, the Fateshifter":"BUW","Aragorn, King of Gondor":"RUW","Asmoranomardicadaistinaculdacar":"BR","Atraxa, Grand Unifier":"BGUW","Azusa, Lost but Seeking":"G","Basim Ibn Ishaq":"BU","Brigid, Clachan's Heart":"GW","Cloud, Midgar Mercenary":"W","Cultist of the Absolute":"B","Daretti, Scrap Savant":"R","Deadpool, Trading Card":"BR","Eddie Brock":"BGR","Ellie, Brick Master":"R","Ellie, Vengeful Hunter":"BR","Elminster":"UW","Emet-Selch, Unsundered":"BU","Emry, Lurker of the Loch":"U","Geist of Saint Traft":"UW","Glarb, Calamity's Augur":"BGU","Gran-Gran":"U","Gut, True Soul Zealot":"R","Ironheart, Clever Champion":"U","Jace, Multiverse Architect":"BRUW","Jennifer Walters":"GW","Karador, Ghost Chieftain":"BGW","Kefka, Court Mage":"BRU","Koma, World-Eater":"GU","Kozilek, the Great Distortion":"C","Krang, Master Mind":"U","Kraum, Ludevic's Opus":"RU","Kytheon, Hero of Akros":"W","Light-Paws, Emperor's Voice":"W","Maelstrom Wanderer":"GRU","Malcolm, Alluring Scoundrel":"U","Marath, Will of the Wild":"GRW","Mister Fantastic":"GRUW","Nashi, Searcher in the Dark":"BU","Nissa, Resurgent Animist":"G","Phelia, Exuberant Shepherd":"W","Prossh, Skyraider of Kher":"BGR","Quintorius, History Chaser":"RW","Raph & Mikey, Troublemakers":"GR","Ratchet, Field Medic":"W","Satya, Aetherflux Genius":"RUW","Sisay, Weatherlight Captain":"BGRUW","Slimefoot and Squee":"BGR","Superior Spider-Man":"BU","Tana, the Bloodsower":"GR","Terra, Magical Adept":"BGRUW","Thanos, the Mad Titan":"BGRUW","Thrasios, Triton Hero":"GU","Tiamat":"BGRUW","Tifa Lockhart":"G","Tivit, Seller of Secrets":"BUW","Tokka & Rahzar, Terrible Twos":"BR","Toph, Greatest Earthbender":"GR","Tymna the Weaver":"BW","Uro, Titan of Nature's Wrath":"GU","Vraska, Soul of Stone":"RUW","Winter, Cynical Opportunist":"BG","Yoshimaru, Ever Faithful":"W"};
+const CIMAP = new Map(Object.entries(CI_SEED));
+try { const o = JSON.parse(localStorage.getItem('estk-ci') || '{}'); for (const [k, v] of Object.entries(o || {})) if (typeof v === 'string' && /^[WUBRGC]{1,5}$/.test(v)) CIMAP.set(k, v); } catch { }
+const ciOf = cmd => { if (!cmd) return null; let id = ''; for (const c of String(cmd).split(' + ')) { const v = CIMAP.get(c); if (v == null) return null; id += v; } return id; };
+const ciMiss = new Set(); let ciBusy = false;
+async function ciFetch(names) {
+  const want = [...names].filter(n => n && !CIMAP.has(n) && !ciMiss.has(n) && n.length < 150).slice(0, 150);
+  if (!want.length || ciBusy) return false;
+  ciBusy = true; let got = false; for (const n of want) ciMiss.add(n); // une seule demande par nom et par visite
+  const key = x => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  try {
+    for (let i = 0; i < want.length; i += 75) {
+      const part = want.slice(i, i + 75);
+      const r = await fetch('https://api.scryfall.com/cards/collection', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ identifiers: part.map(x => ({ name: x.split(' // ')[0] })) }) });
+      if (!r.ok) break;
+      const j = await r.json(), by = new Map();
+      for (const c of (j.data || [])) for (const f of [c].concat(c.card_faces || [])) if (f && f.name && !by.has(key(f.name))) by.set(key(f.name), c);
+      for (const x of part) { const c = by.get(key(x)) || by.get(key(x.split(' // ')[0])); if (c && Array.isArray(c.color_identity)) { CIMAP.set(x, c.color_identity.join('') || 'C'); got = true; } }
+    }
+    if (got) { const o = {}; for (const [k, v] of CIMAP) if (!(k in CI_SEED)) o[k] = v; localStorage.setItem('estk-ci', JSON.stringify(o)); }
+  } catch { } finally { ciBusy = false; }
+  return got;
+}
+// couleurs du coût de mana imprimé (la couleur lue en partie peut avoir été changée par un effet) ; terrains et cartes sans coût jamais filtrés
+function offIdentity(o, cmd, info) {
+  const id = ciOf(cmd); if (!id || !o || !info) return o;
+  let ch = false; const r = {};
+  for (const [k, v] of Object.entries(o)) { const i = info[k], cs = i && typeof i[3] === 'string' ? i[3].replace(/[^WUBRG]/g, '') : ''; if ([...cs].some(c => !id.includes(c))) { ch = true; continue; } r[k] = v; }
+  return ch ? r : o;
+}
 function cleanGame(g) {
   const strip = o => { if (!o || typeof o !== 'object' || !Object.keys(o).some(hiddenCard)) return o; const r = {}; for (const [k, v] of Object.entries(o)) if (!hiddenCard(k)) r[k] = v; return r; };
   const arr = a => Array.isArray(a) && a.some(hiddenCard) ? a.filter(n => !hiddenCard(n)) : a;
-  const o = Object.assign({}, g, { cards: strip(g.cards), oppCards: strip(g.oppCards), info: strip(g.info), dmg: strip(g.dmg), open: arr(g.open), oppOpen: arr(g.oppOpen) });
+  const o = Object.assign({}, g, { cards: offIdentity(strip(g.cards), g.myCmd, g.info), oppCards: offIdentity(strip(g.oppCards), g.oppCmd, g.info), info: strip(g.info), dmg: strip(g.dmg), open: arr(g.open), oppOpen: arr(g.oppOpen) });
   if (Array.isArray(o.open) && !o.open.length) o.open = null;
   if (Array.isArray(o.oppOpen) && !o.oppOpen.length) o.oppOpen = undefined;
   return o;
@@ -227,6 +260,9 @@ function rebuild() {
   IMG_D = new Map();
   for (const x of sets) { const m = x.img; if (!m || typeof m !== 'object') continue; for (const [n, id] of Object.entries(m)) { if (typeof id !== 'string' || !ASSET_ID.test(id)) continue; const k = normName(n); if (k && !IMG_S.has(k) && !IMG_D.has(k)) IMG_D.set(k, '/_blob/' + encodeURIComponent(id)); } }
   POOL = poolGames(sets);
+  // identités de couleur manquantes : demandées à Scryfall, puis tout est relu
+  const cn = new Set(); for (const x of sets) for (const g of x.G) for (const c of [g.myCmd, g.oppCmd]) for (const p of String(c || '').split(' + ')) if (p && !CIMAP.has(p)) cn.add(p);
+  if (cn.size && !ciBusy) ciFetch(cn).then(ok => { if (!ok) return; for (const o of S.others.values()) if (o.set) o.set = buildSet(o.mb, o.rp, o.meta); rebuild(); render(); });
   PLAYERS = sets.map(x => ({ key: x.key, mine: x.mine, name: x.me, n: x.G.filter(g => !g._out).length, at: x.sync && x.sync.at })).filter(p => p.mine || p.n);
 }
 // la même partie vue des deux côtés : celle de deux membres du groupe qui ont joué ensemble
