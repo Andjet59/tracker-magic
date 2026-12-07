@@ -30,7 +30,7 @@ const S = { db: null, mb: new Map(), rp: new Map(), meta: {}, got: new Set(), f:
   side: 'all', kType: 'nl', kCol: '', kMin: 1, kQ: '', ks: { k: 'pwv', d: -1 }, hs: { k: 'hs', d: -1 }, kAll: false, kView: (() => { try { return localStorage.getItem('estk-kv') === 'hand' ? 'hand' : 'play'; } catch { return 'play'; } })(), openCard: '', openDecks: new Set(),
   // le groupe : chaque ami enregistre ses parties sous p/<son id>/, le propriétaire du tracker à la racine
   uid: null, owner: true, pfx: '', me: '', canEdit: null, denied: false, reg: new Map(), others: new Map() };
-let M = [], G = [], byMid = new Map(), DECKS = [], ALLDECKS = [], FMTS = [], hidden = new Set(), IGN = new Set(), KEEP = new Set();
+let M = [], G = [], byMid = new Map(), DECKS = [], ALLDECKS = [], FMTS = [], hidden = new Set(), IGN = new Set(), KEEP = new Set(), QUICK = 4;
 let POOL = [], PLAYERS = []; // parties de tout le groupe (une partie entre deux membres comptée une fois) ; ses joueurs
 let DECKNAMES = [], DNAMES = new Map(), cmdOfName = () => null; // noms de deck endstep ; deck (commandant) -> noms endstep
 let CINFO = new Map(), DECKID = new Map(); // carte -> [cmc, terrain, types, coût, couleur] ; deck -> couleurs de ses commandants
@@ -226,24 +226,27 @@ function buildSet(mbM, rpM, meta) {
   const prefs = meta.prefs || {};
   const IGN = new Set(Array.isArray(prefs.ignoreDecks) ? prefs.ignoreDecks : DECKNAMES.filter(d => /^untitled\b/i.test(d)));
   const KEEP = new Set(Array.isArray(prefs.keep) ? prefs.keep : []);
+  // abandon rapide : tu abandonnes avant ton tour QUICK (deck en test, erreur de jeu…) ; 0 = désactivé
+  const QUICK = Number.isInteger(prefs.quick) ? prefs.quick : 4;
+  const quick = g => QUICK > 0 && g.res === 'L' && g.end === 'abandon' && g.turns && rnd(g.turns) <= QUICK;
   for (const m of M) {
     const a = Date.parse(m.createdAt || ''), b = Date.parse(m.endedAt || '');
     m._dur = a && b && b >= a ? (b - a) / 1000 : null;
-    m._junk = KEEP.has('m:' + m.id) ? '' : IGN.has(m.deckName) ? 'deck' : ((m._dur != null && m._dur < 180) || (m._games.length && m._games.every(noPlay))) ? 'nogame' : '';
+    m._junk = KEEP.has('m:' + m.id) ? '' : IGN.has(m.deckName) ? 'deck' : ((m._dur != null && m._dur < 180) || (m._games.length && m._games.every(noPlay))) ? 'nogame' : (m._games.length && m._games.every(g => noPlay(g) || quick(g))) ? 'rapide' : '';
   }
   for (const g of G) {
-    g._junk = g.m ? (g.m._junk || (KEEP.has('m:' + g.m.id) ? '' : noPlay(g) ? 'nogame' : '')) : (KEEP.has('r:' + g.rid) ? '' : noPlay(g) ? 'nogame' : '');
+    g._junk = g.m ? (g.m._junk || (KEEP.has('m:' + g.m.id) ? '' : noPlay(g) ? 'nogame' : quick(g) ? 'rapide' : '')) : (KEEP.has('r:' + g.rid) ? '' : noPlay(g) ? 'nogame' : quick(g) ? 'rapide' : '');
     g._out = !!(g._junk || hid.has('r:' + g.rid) || (g.mid && hid.has('m:' + g.mid))); // pas compté par ce joueur
   }
   const DECKS = cnt([...M.filter(m => !m._junk), ...G.filter(g => !g.m && !g._junk)], x => x._deck || x.deck);
   const DNAMES = new Map(); for (const m of M) if (m.deckName && !IGN.has(m.deckName)) { if (!DNAMES.has(m._deck)) DNAMES.set(m._deck, new Set()); DNAMES.get(m._deck).add(m.deckName); }
-  return { M, G, byMid, hidden: hid, IGN, KEEP, DECKS, ALLDECKS, DECKNAMES, DNAMES, cmdOfName, me: cnt(reps, r => r.me)[0] || '', rp: rpM, sync: meta.sync || null, img: (meta.img && meta.img.m) || null };
+  return { M, G, byMid, hidden: hid, IGN, KEEP, QUICK, DECKS, ALLDECKS, DECKNAMES, DNAMES, cmdOfName, me: cnt(reps, r => r.me)[0] || '', rp: rpM, sync: meta.sync || null, img: (meta.img && meta.img.m) || null };
 }
 function rebuild() {
   // noms des cartes (faces des cartes double face) : s'ils changent, les parties des amis sont relues avec les nouveaux noms
   if (updateCanon([S.rp, ...[...S.others.values()].map(o => o.rp).filter(Boolean)])) for (const o of S.others.values()) if (o.set) o.set = buildSet(o.mb, o.rp, o.meta);
   const own = buildSet(S.mb, S.rp, S.meta);
-  ({ M, G, byMid, hidden, IGN, KEEP, DECKS, ALLDECKS, DECKNAMES, DNAMES, cmdOfName } = own);
+  ({ M, G, byMid, hidden, IGN, KEEP, QUICK, DECKS, ALLDECKS, DECKNAMES, DNAMES, cmdOfName } = own);
   RKEY = M.filter(m => typeof m.rankedScoreAfter === 'number').length > M.filter(m => typeof m.ratingAfter === 'number').length ? 'rankedScoreAfter' : 'ratingAfter';
   if (own.me) S.me = own.me;
   if (S.f.deck && !DECKS.includes(S.f.deck)) { const c = cmdOfName(S.f.deck); S.f.deck = c && DECKS.includes(c) ? c : ''; }
@@ -533,9 +536,10 @@ function vApercu() {
 function ignoredNote() {
   const L = M.filter(m => inF(m, 1, true) && (m._junk || hidden.has('m:' + m.id)));
   if (!L.length) return '';
-  const byDeck = bucket(L.filter(m => m._junk === 'deck'), m => m.deckName || m._deck), ng = L.filter(m => m._junk === 'nogame').length, hd = L.filter(m => !m._junk).length;
+  const byDeck = bucket(L.filter(m => m._junk === 'deck'), m => m.deckName || m._deck), ng = L.filter(m => m._junk === 'nogame').length, rq = L.filter(m => m._junk === 'rapide').length, hd = L.filter(m => !m._junk).length;
   const parts = byDeck.map(([d, l]) => `${plural(l.length, 'match')} avec le deck «\u00a0${esc(d)}\u00a0»`);
   if (ng) parts.push(`${plural(ng, 'match')} sans jeu (abandon immédiat)`);
+  if (rq) parts.push(`${plural(rq, 'abandon rapide', 'abandons rapides')} (avant ton tour ${QUICK + 1})`);
   if (hd) parts.push(`${plural(hd, 'match masqué', 'matchs masqués')} par toi`);
   return `<p class="note ign">Non comptés : ${parts.join(', ')}. <a href="#historique" data-showhid>Voir ou changer</a></p>`;
 }
@@ -1421,7 +1425,8 @@ function vHist() {
   h += pick;
   if (!items.length) return h + empty('Aucun match pour ce choix.');
   if (cur && cur.mine) h += `<details class="box" id="h-set"${S.setOpen ? ' open' : ''}><summary>Parties non comptées${nOff ? ` (${plural(nOff, 'match')})` : ''}</summary>
-    <p class="note">Ne sont pas comptés dans tes stats : les matchs sans jeu (moins de 3 minutes, ou fini en 2 tours sans presque rien jouer), les decks cochés ci-dessous, et les matchs que tu masques toi-même.</p>
+    <p class="note">Ne sont pas comptés dans tes stats : les matchs sans jeu (moins de 3 minutes, ou fini en 2 tours sans presque rien jouer), tes abandons rapides, les decks cochés ci-dessous, et les matchs que tu masques toi-même.</p>
+    <div class="row"><label class="pill"><span>Abandons rapides</span><select id="h-quick">${[[0, 'toujours comptés'], [2, 'non comptés jusqu’au tour 2'], [3, 'non comptés jusqu’au tour 3'], [4, 'non comptés jusqu’au tour 4'], [5, 'non comptés jusqu’au tour 5']].map(([v, t]) => `<option value="${v}"${v === QUICK ? ' selected' : ''}>${t}</option>`).join('')}</select></label><span class="note">Quand tu abandonnes tôt (deck en test, erreur de jeu), la manche ne fausse pas tes stats. Un abandon de l’adversaire compte toujours.</span></div>
     ${DECKNAMES.length ? `<div class="row"><span class="note">Noms de deck ignorés :</span>${DECKNAMES.map(d => `<label class="chk"><input type="checkbox" data-igdeck="${esc(d)}"${IGN.has(d) ? ' checked' : ''}> ${esc(d)}</label>`).join('')}</div>` : ''}
   </details>
   <div class="row" style="margin-bottom:4px"><label class="chk"><input type="checkbox" id="h-hid"${S.showHidden ? ' checked' : ''}> Afficher aussi les matchs non comptés</label></div>`;
@@ -1437,7 +1442,7 @@ function vHist() {
     const rd = m ? ratingDelta(m) : null;
     const src = it.src, isHid = src.hidden.has(it.hk);
     const junk = m ? m._junk : (it.games.length && it.games.every(g => g._junk) ? it.games[0]._junk : '');
-    const tag = junk ? `<span class="tag off">non compté : ${junk === 'deck' ? 'deck ignoré' : 'partie sans jeu'}</span>` : isHid ? '<span class="tag off">masqué</span>' : '';
+    const tag = junk ? `<span class="tag off">non compté : ${junk === 'deck' ? 'deck ignoré' : junk === 'rapide' ? 'abandon rapide' : 'partie sans jeu'}</span>` : isHid ? '<span class="tag off">masqué</span>' : '';
     const btn = !src.mine ? '' : junk ? `<button class="ghost" data-keep="${esc(it.hk)}">Compter quand même</button>` : KEEP.has(it.hk) ? `<button class="ghost" data-unkeep="${esc(it.hk)}">Ne plus compter</button>` : `<button class="ghost" data-hide="${esc(it.hk)}">${isHid ? 'Réafficher' : 'Masquer'}</button>`;
     const dur = m && m._dur != null ? (m._dur < 60 ? Math.round(m._dur) + ' s' : Math.round(m._dur / 60) + ' min') : '';
     let gh = '';
@@ -1445,7 +1450,7 @@ function vHist() {
       const g = gx.raw ? Object.assign({}, gx, gx.raw) : gx; // l'historique garde les noms lus dans le replay
       const v = Object.entries(g.cards || {});
       const chips = (arr, cls) => arr.map(([n, t]) => `<span class="${cls || ''}"${chipAttr(n)}>${esc(n)}${t != null ? ` <small>T${t}</small>` : ''}</span>`).join('');
-      gh += `<details class="game${g._junk && !junk ? ' hid' : ''}"><summary><span class="r ${g.res || ''}" title="${esc(RW[g.res] || 'Résultat inconnu')}">${RL(g.res)}</span><b>Manche ${g.g}</b><span>${g.play === 'play' ? 'on the play' : g.play === 'draw' ? 'on the draw' : '?'}</span><span>${g.turns ? rnd(g.turns) + ' tours' : '? tours'}</span>${g.mull ? `<span>${plural(g.mull, 'mulligan')}</span>` : ''}${g.openLands != null ? `<span>${plural(g.openLands, 'terrain')} en main</span>` : ''}${g.end && ends[g.end] ? `<span>${ends[g.end]}</span>` : ''}${g.dur ? `<span>${Math.round(g.dur / 60)} min</span>` : ''}${g._junk && !junk ? '<span class="tag off">manche non comptée : sans jeu</span>' : ''}</summary>
+      gh += `<details class="game${g._junk && !junk ? ' hid' : ''}"><summary><span class="r ${g.res || ''}" title="${esc(RW[g.res] || 'Résultat inconnu')}">${RL(g.res)}</span><b>Manche ${g.g}</b><span>${g.play === 'play' ? 'on the play' : g.play === 'draw' ? 'on the draw' : '?'}</span><span>${g.turns ? rnd(g.turns) + ' tours' : '? tours'}</span>${g.mull ? `<span>${plural(g.mull, 'mulligan')}</span>` : ''}${g.openLands != null ? `<span>${plural(g.openLands, 'terrain')} en main</span>` : ''}${g.end && ends[g.end] ? `<span>${ends[g.end]}</span>` : ''}${g.dur ? `<span>${Math.round(g.dur / 60)} min</span>` : ''}${g._junk && !junk ? `<span class="tag off">manche non comptée : ${g._junk === 'rapide' ? 'abandon rapide' : 'sans jeu'}</span>` : ''}</summary>
         <div class="gbody">${(() => { const tl = timeline(g); return `${g.open && g.open.length ? `<p><b>Main de départ</b>${g.mull ? ` <small>après ${plural(g.mull, 'mulligan')}</small>` : ''}</p><div class="hand${g.open.some(n => imgUrl(n)) ? ' img' : ''}">${g.open.map(handCard).join('')}</div>` : ''}${lifeSpark(g)}${tl ? `<p><b>Tour par tour</b></p>${tl}` : `<p><b>Piochées ensuite</b></p><div class="chips">${chips(v.filter(([, c]) => c.d > 0).sort((a, b) => a[1].d - b[1].d).map(([n, c]) => [n, rnd(c.d)])) || '<span class="none">aucune relevée</span>'}</div><p><b>Jouées</b></p><div class="chips">${chips(v.filter(([, c]) => c.p != null).sort((a, b) => a[1].p - b[1].p).map(([n, c]) => [n, rnd(c.p)]), 'p') || '<span class="none">aucune relevée</span>'}</div><p><b>Cartes de l'adversaire</b></p><div class="chips">${chips(Object.entries(g.oppCards || {}).sort((a, b) => (a[1].p || 0) - (b[1].p || 0)).map(([n, c]) => [n, c.p != null ? rnd(c.p) : null]), 'o') || '<span class="none">aucune relevée</span>'}</div>`}`; })()}
         </div></details>`;
     }
@@ -1550,7 +1555,7 @@ function normMatch(m) {
 }
 // l'espace de données du joueur : la racine pour le propriétaire du tracker, p/<son id>/ pour un ami
 const col = n => S.db.collection(S.pfx + n);
-function savePrefs(patch) { return write(col('meta').doc('prefs'), Object.assign({ ignoreDecks: [...IGN], keep: [...KEEP] }, patch)); }
+function savePrefs(patch) { return write(col('meta').doc('prefs'), Object.assign({ ignoreDecks: [...IGN], keep: [...KEEP], quick: QUICK }, patch)); }
 async function write(ref, data) {
   for (let i = 0; ; i++) {
     try { return await ref.set(data); }
@@ -1897,6 +1902,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'c-lands') { S.noLands = e.target.checked; render(); }
   if (e.target.id === 'o-danger') { S.oppDanger = e.target.checked; render(); }
   if (e.target.id === 'h-hid') { S.showHidden = e.target.checked; render(); }
+  if (e.target.id === 'h-quick' && S.db) { const q = parseInt(e.target.value, 10) || 0; S.setOpen = true; savePrefs({ quick: q }).then(() => toast(q ? `Abandons jusqu’au tour ${q} retirés des stats` : 'Abandons rapides de nouveau comptés'), () => toast('Échec, réessaie')); }
   if (e.target.id === 'h-p') { S.histP = e.target.value; S.histN = 60; render(); }
   if (e.target.id === 'd-src') { S.dSrc = e.target.value; try { localStorage.setItem('estk-dsrc', S.dSrc); } catch { } render(); }
   if (e.target.dataset && e.target.dataset.igdeck != null && S.db) {
