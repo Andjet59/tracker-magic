@@ -37,8 +37,16 @@
   }
   async function checkAccess() {
     const ref = FB.F.doc(FB.db, 'config', 'access');
-    try { const s = await FB.F.getDoc(ref); if (s.exists()) return s.data(); } catch (e) { }
-    // première connexion du propriétaire : seule son adresse peut créer la fiche d'accès (règles de la base)
+    let s;
+    try { s = await FB.F.getDoc(ref); } catch (e) {
+      // lecture impossible (réseau, quota du jour) : surtout ne rien réécrire, la fiche existe peut-être
+      if (e && e.code === 'permission-denied') return null;
+      gate(`<h2>Connexion à la base impossible</h2><p>La base n'a pas répondu (${esc(e && (e.code || e.message) || 'erreur')}). Réessaie dans un moment.</p><button id="sg-retry">Réessayer</button>`);
+      $('sg-retry').onclick = () => location.reload();
+      return new Promise(() => { });
+    }
+    if (s.exists()) return s.data();
+    // première connexion du propriétaire : seule son adresse peut créer la fiche d'accès (règles de la base) ; jamais d'écrasement
     try { const d = { owner: me.uid, emails: [] }; await FB.F.setDoc(ref, d); return d; } catch (e) { return null; }
   }
   async function start() {
