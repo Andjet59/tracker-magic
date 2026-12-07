@@ -52,10 +52,43 @@ const cnt = (arr, f) => { const o = new Map(); for (const x of arr) { const v = 
 // cartes cachées : endstep envoie la main adverse (et les cartes face cachée) sous le nom « Hidden card » ; les replays lus
 // avant la lecture 7 en contiennent encore, on les retire à l'affichage
 const HIDDEN = /^(hidden|face[- ]?down|unknown) card$/i, hiddenCard = n => typeof n === 'string' && HIDDEN.test(n.trim());
+// identité de couleur des commandants (Scryfall) : une carte hors de l'identité du commandant d'un joueur ne vient pas de
+// son deck (sort volé par Commandeer, carte adverse lancée grâce à Dauthi Voidwalker, copie…) : elle n'est pas comptée pour lui.
+// Les commandants inconnus sont demandés à Scryfall au chargement (ciFetch) ; en attendant, rien n'est filtré pour eux.
+const CI_SEED = {"Aminatou, the Fateshifter":"BUW","Aragorn, King of Gondor":"RUW","Asmoranomardicadaistinaculdacar":"BR","Atraxa, Grand Unifier":"BGUW","Azusa, Lost but Seeking":"G","Basim Ibn Ishaq":"BU","Brigid, Clachan's Heart":"GW","Cloud, Midgar Mercenary":"W","Cultist of the Absolute":"B","Daretti, Scrap Savant":"R","Deadpool, Trading Card":"BR","Eddie Brock":"BGR","Ellie, Brick Master":"R","Ellie, Vengeful Hunter":"BR","Elminster":"UW","Emet-Selch, Unsundered":"BU","Emry, Lurker of the Loch":"U","Geist of Saint Traft":"UW","Glarb, Calamity's Augur":"BGU","Gran-Gran":"U","Gut, True Soul Zealot":"R","Ironheart, Clever Champion":"U","Jace, Multiverse Architect":"BRUW","Jennifer Walters":"GW","Karador, Ghost Chieftain":"BGW","Kefka, Court Mage":"BRU","Koma, World-Eater":"GU","Kozilek, the Great Distortion":"C","Krang, Master Mind":"U","Kraum, Ludevic's Opus":"RU","Kytheon, Hero of Akros":"W","Light-Paws, Emperor's Voice":"W","Maelstrom Wanderer":"GRU","Malcolm, Alluring Scoundrel":"U","Marath, Will of the Wild":"GRW","Mister Fantastic":"GRUW","Nashi, Searcher in the Dark":"BU","Nissa, Resurgent Animist":"G","Phelia, Exuberant Shepherd":"W","Prossh, Skyraider of Kher":"BGR","Quintorius, History Chaser":"RW","Raph & Mikey, Troublemakers":"GR","Ratchet, Field Medic":"W","Satya, Aetherflux Genius":"RUW","Sisay, Weatherlight Captain":"BGRUW","Slimefoot and Squee":"BGR","Superior Spider-Man":"BU","Tana, the Bloodsower":"GR","Terra, Magical Adept":"BGRUW","Thanos, the Mad Titan":"BGRUW","Thrasios, Triton Hero":"GU","Tiamat":"BGRUW","Tifa Lockhart":"G","Tivit, Seller of Secrets":"BUW","Tokka & Rahzar, Terrible Twos":"BR","Toph, Greatest Earthbender":"GR","Tymna the Weaver":"BW","Uro, Titan of Nature's Wrath":"GU","Vraska, Soul of Stone":"RUW","Winter, Cynical Opportunist":"BG","Yoshimaru, Ever Faithful":"W"};
+const CIMAP = new Map(Object.entries(CI_SEED));
+try { const o = JSON.parse(localStorage.getItem('estk-ci') || '{}'); for (const [k, v] of Object.entries(o || {})) if (typeof v === 'string' && /^[WUBRGC]{1,5}$/.test(v)) CIMAP.set(k, v); } catch { }
+const ciOf = cmd => { if (!cmd) return null; let id = ''; for (const c of String(cmd).split(' + ')) { const v = CIMAP.get(c); if (v == null) return null; id += v; } return id; };
+const ciMiss = new Set(); let ciBusy = false;
+async function ciFetch(names) {
+  const want = [...names].filter(n => n && !CIMAP.has(n) && !ciMiss.has(n) && n.length < 150).slice(0, 150);
+  if (!want.length || ciBusy) return false;
+  ciBusy = true; let got = false; for (const n of want) ciMiss.add(n); // une seule demande par nom et par visite
+  const key = x => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  try {
+    for (let i = 0; i < want.length; i += 75) {
+      const part = want.slice(i, i + 75);
+      const r = await fetch('https://api.scryfall.com/cards/collection', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ identifiers: part.map(x => ({ name: x.split(' // ')[0] })) }) });
+      if (!r.ok) break;
+      const j = await r.json(), by = new Map();
+      for (const c of (j.data || [])) for (const f of [c].concat(c.card_faces || [])) if (f && f.name && !by.has(key(f.name))) by.set(key(f.name), c);
+      for (const x of part) { const c = by.get(key(x)) || by.get(key(x.split(' // ')[0])); if (c && Array.isArray(c.color_identity)) { CIMAP.set(x, c.color_identity.join('') || 'C'); got = true; } }
+    }
+    if (got) { const o = {}; for (const [k, v] of CIMAP) if (!(k in CI_SEED)) o[k] = v; localStorage.setItem('estk-ci', JSON.stringify(o)); }
+  } catch { } finally { ciBusy = false; }
+  return got;
+}
+// couleurs du coût de mana imprimé (la couleur lue en partie peut avoir été changée par un effet) ; terrains et cartes sans coût jamais filtrés
+function offIdentity(o, cmd, info) {
+  const id = ciOf(cmd); if (!id || !o || !info) return o;
+  let ch = false; const r = {};
+  for (const [k, v] of Object.entries(o)) { const i = info[k], cs = i && typeof i[3] === 'string' ? i[3].replace(/[^WUBRG]/g, '') : ''; if ([...cs].some(c => !id.includes(c))) { ch = true; continue; } r[k] = v; }
+  return ch ? r : o;
+}
 function cleanGame(g) {
   const strip = o => { if (!o || typeof o !== 'object' || !Object.keys(o).some(hiddenCard)) return o; const r = {}; for (const [k, v] of Object.entries(o)) if (!hiddenCard(k)) r[k] = v; return r; };
   const arr = a => Array.isArray(a) && a.some(hiddenCard) ? a.filter(n => !hiddenCard(n)) : a;
-  const o = Object.assign({}, g, { cards: strip(g.cards), oppCards: strip(g.oppCards), info: strip(g.info), dmg: strip(g.dmg), open: arr(g.open), oppOpen: arr(g.oppOpen) });
+  const o = Object.assign({}, g, { cards: offIdentity(strip(g.cards), g.myCmd, g.info), oppCards: offIdentity(strip(g.oppCards), g.oppCmd, g.info), info: strip(g.info), dmg: strip(g.dmg), open: arr(g.open), oppOpen: arr(g.oppOpen) });
   if (Array.isArray(o.open) && !o.open.length) o.open = null;
   if (Array.isArray(o.oppOpen) && !o.oppOpen.length) o.oppOpen = undefined;
   return o;
@@ -227,7 +260,18 @@ function rebuild() {
   IMG_D = new Map();
   for (const x of sets) { const m = x.img; if (!m || typeof m !== 'object') continue; for (const [n, id] of Object.entries(m)) { if (typeof id !== 'string' || !ASSET_ID.test(id)) continue; const k = normName(n); if (k && !IMG_S.has(k) && !IMG_D.has(k)) IMG_D.set(k, '/_blob/' + encodeURIComponent(id)); } }
   POOL = poolGames(sets);
-  PLAYERS = sets.map(x => ({ key: x.key, mine: x.mine, name: x.me, n: x.G.filter(g => !g._out).length, at: x.sync && x.sync.at })).filter(p => p.mine || p.n);
+  // identités de couleur manquantes : demandées à Scryfall, puis tout est relu
+  const cn = new Set(); for (const x of sets) for (const g of x.G) for (const c of [g.myCmd, g.oppCmd]) for (const p of String(c || '').split(' + ')) if (p && !CIMAP.has(p)) cn.add(p);
+  if (cn.size && !ciBusy) ciFetch(cn).then(ok => { if (!ok) return; for (const o of S.others.values()) if (o.set) o.set = buildSet(o.mb, o.rp, o.meta); rebuild(); render(); });
+  // un même joueur peut avoir deux espaces (ancien et nouveau compte) : une seule ligne par nom, parties additionnées, dernière synchro
+  const pl = new Map();
+  for (const x of sets) {
+    const n = x.G.filter(g => !g._out).length, at = x.sync && x.sync.at, k = x.mine ? '\u0001' : normName(x.me) || x.key;
+    const o = pl.get(k);
+    if (!o) pl.set(k, { key: x.key, mine: x.mine, name: x.me, n, at });
+    else { o.n += n; if (at && (!o.at || Date.parse(at) > Date.parse(o.at))) o.at = at; }
+  }
+  PLAYERS = [...pl.values()].filter(p => p.mine || p.n);
 }
 // la même partie vue des deux côtés : celle de deux membres du groupe qui ont joué ensemble
 const flipRes = r => r === 'W' ? 'L' : r === 'L' ? 'W' : r;
@@ -503,14 +547,16 @@ function insights(Mf, Gf) {
   if (m0.n >= 4 && m1.n >= 3) out.push({ f: pc(m1.w / m1.n), t: `de victoires <strong>après un mulligan</strong> (${m1.n} parties), contre ${pc(m0.w / m0.n)} sans mulligan.`, s: sig(pval(m1.w, m1.n, m0.w, m0.n)) });
   const deck = S.f.deck || topDeck(Gf);
   if (deck) {
-    const rows = cardRows(Gf.filter(g => g.deck === deck)).filter(r => r.seen >= 4 && r.notSeen >= 4 && r.delta != null && !r.cmd).sort((a, b) => b.delta - a.delta);
-    if (rows.length >= 2) {
+    const cand = cardRows(Gf.filter(g => g.deck === deck)).filter(r => r.seen >= 4 && r.notSeen >= 4 && r.delta != null && !r.cmd);
+    // seulement les écarts qui ne viennent probablement pas du hasard, en tenant compte du nombre de cartes comparées
+    const rows = cand.filter(r => r.p != null && r.p < 0.05 / Math.max(1, cand.length)).sort((a, b) => b.delta - a.delta);
+    if (rows.length) {
       const b = rows[0], w = rows[rows.length - 1];
       if (b.delta > 0) out.push({ f: pts(b.delta), t: `de winrate quand tu vois <strong>${esc(b.name)}</strong>${glue(costPips(b.name), ',')} ta carte qui pèse le plus avec ${esc(shortDeck(deck))} (${pc(b.seenWr)} de victoires).`, s: sig(b.p) });
       if (w.delta < 0) out.push({ f: pts(w.delta), t: `de winrate quand tu vois <strong>${esc(w.name)}</strong>${glue(costPips(w.name), ',')} celle qui déçoit le plus (${pc(w.seenWr)} de victoires).`, s: sig(w.p) });
     }
   }
-  const mu = bucket(Gf.filter(g => g.oppCmd), g => g.oppCmd).filter(([, l]) => l.length >= 3).map(([k, l]) => { const s = wl(l); return [k, s.w / s.n, s.n]; });
+  const mu = bucket(Gf.filter(g => g.oppCmd), g => g.oppCmd).filter(([, l]) => wl(l).n >= 6).map(([k, l]) => { const s = wl(l); return [k, s.w / s.n, s.n]; });
   if (mu.length >= 2) {
     mu.sort((a, b) => a[1] - b[1]); const a = mu[0], z = mu[mu.length - 1];
     out.push({ f: pc(a[1]), t: `contre <strong>${esc(a[0])}</strong>${glue(cmdPips(a[0]), ',')} ton matchup le plus dur (${a[2]} parties).` });
@@ -521,7 +567,10 @@ function insights(Mf, Gf) {
   const early = Gf.filter(g => g.cmdCasts && g.cmdCasts.length && rnd(g.cmdCasts[0]) <= 3), late = Gf.filter(g => !(g.cmdCasts && g.cmdCasts.length && rnd(g.cmdCasts[0]) <= 3));
   const e = wl(early), l = wl(late);
   if (e.n >= 3 && l.n >= 3) out.push({ f: pc(e.w / e.n), t: `de victoires quand ton commandant arrive <strong>avant ton tour 4</strong> (${e.n} parties), contre ${pc(l.w / l.n)} sinon.`, s: sig(pval(e.w, e.n, l.w, l.n)) });
-  const oc = oppRows(Gf).filter(r => r.n >= 3).sort((a, b) => a.wr - b.wr);
+  // la carte adverse qui fait le plus mal : hors terrains, et seulement si l'écart avec ton winrate habituel ne vient probablement pas du hasard
+  // (corrigé pour le nombre de cartes comparées)
+  const ocC = oppRows(Gf).filter(r => r.n >= 5 && (CINFO.get(r.name) || [])[1] !== 1);
+  const oc = ocC.filter(r => base != null && (q => q != null && q < 0.05 / ocC.length)(pval(Math.round(r.wr * r.n), r.n, gs.w, gs.n))).sort((a, b) => a.wr - b.wr);
   if (oc.length && base != null && oc[0].wr < base) out.push({ f: pc(oc[0].wr), t: `de victoires quand l’adversaire joue <strong>${esc(oc[0].name)}</strong>${costPips(oc[0].name)} (${oc[0].n} parties) : la carte adverse qui te fait le plus mal.` });
   return out;
 }
@@ -937,7 +986,7 @@ function vCards() {
   const tyOk = r => !S.kType || (S.kType === 'nl' ? !r.land : tyRe ? tyRe.test(r.types) : !r.types);
   const verdict = (P, h) => {
     // avec peu de parties, ces écarts viennent surtout du hasard : il faut 30 parties avec et 30 sans, et un écart net
-    if (!h || h.seen.nd < 30 || h.ns.nd < 30 || h.cmd || h.land || !(h.ip < 0.05)) return ['', 0];
+    if (!h || h.seen.nd < 30 || h.ns.nd < 30 || h.cmd || h.land || !(h.ip != null && h.ip < 0.05)) return ['', 0];
     if (h.iwd != null && h.ns.nd >= 3 && h.iwd <= -0.08) return ['à surveiller', 1];
     if (h.pwr != null && h.hwr != null && h.pwr - h.hwr >= 0.12 && h.cast < 0.75) return ['forte mais lente', 2];
     if (h.iwd != null && h.ns.nd >= 3 && h.iwd >= 0.05 && h.cast >= 0.75) return ['fiable', 3];
@@ -1320,7 +1369,7 @@ function vAnalyse() {
     if (p != null && (!top || p < top.p)) top = { df, lo, hi, p };
   }
   // en testant beaucoup de facteurs, l'un d'eux sort toujours par hasard : le seuil est divisé par le nombre de comparaisons
-  if (top && !(top.p < 0.05 / Math.max(1, nTest))) top = null;
+  if (top && !(top.p != null && top.p < 0.05 / Math.max(1, nTest))) top = null;
   const wrS = x => pc(x[1].w / x[1].n);
   let h = top ? vhead(`Ce qui pèse le plus : ${esc(top.df.title.charAt(0).toLowerCase() + top.df.title.slice(1))}`, `<b>${wrS(top.hi)}</b> de victoires pour «\u00a0${esc(top.hi[0])}\u00a0» (${plural(top.hi[1].n, 'partie')}), contre <b>${wrS(top.lo)}</b> pour «\u00a0${esc(top.lo[0])}\u00a0» (${plural(top.lo[1].n, 'partie')}). La différence reste nette même en tenant compte de tous les facteurs testés.`)
     : vhead('Ce qui fait varier ton winrate', `Aucun facteur ne se détache encore de façon sûre sur ${plural(Gf.length, 'partie')}. Les écarts des tableaux ci-dessous peuvent venir du hasard : fie-toi aux bandes, pas aux points.`);
@@ -1353,11 +1402,12 @@ function vHist() {
   const srcs = [{ key: '', name: 'Toi', mine: true, M, G, hidden, KEEP, rp: S.rp }];
   for (const [k, o] of S.others) if (o.set) srcs.push({ key: k || '/', name: o.set.me || (S.reg.get(k) || {}).name || 'Ami', mine: false, M: o.set.M, G: o.set.G, hidden: o.set.hidden, KEEP: o.set.KEEP, rp: o.rp || new Map() });
   if (S.histP !== '*' && !srcs.some(x => x.key === S.histP)) S.histP = '';
-  const use = S.histP === '*' ? srcs : srcs.filter(x => x.key === S.histP), all = S.histP === '*';
-  const items = [];
+  const selP = srcs.find(x => x.key === S.histP), sameP = x => !x.mine && selP && !selP.mine && normName(x.name) === normName(selP.name);
+  const use = S.histP === '*' ? srcs : srcs.filter(x => x.key === S.histP || sameP(x)), all = S.histP === '*';
+  const items = [], seenM = new Set(); // un même match peut être chez deux espaces d'un joueur (ancien et nouveau compte), ou chez deux joueurs
   for (const src of use) {
     const lo = src.mine ? S.showHidden : false;
-    for (const m of src.M) if (inF(m, 1, lo, src.hidden, !src.mine)) items.push({ t: m._t, m, games: m._games, hk: 'm:' + m.id, src });
+    for (const m of src.M) if (inF(m, 1, lo, src.hidden, !src.mine) && !seenM.has(normName(src.name) + '|' + m.id) && seenM.add(normName(src.name) + '|' + m.id)) items.push({ t: m._t, m, games: m._games, hk: 'm:' + m.id, src });
     const orphans = new Map(); for (const g of src.G) if (!g.m && inF(g, 0, lo, src.hidden, !src.mine)) { if (!orphans.has(g.rid)) orphans.set(g.rid, []); orphans.get(g.rid).push(g); }
     for (const [rid, gs] of orphans) items.push({ t: gs[0]._t, m: null, games: gs.sort((a, b) => a.g - b.g), hk: 'r:' + rid, src });
   }
@@ -1365,8 +1415,8 @@ function vHist() {
   const ends = { abandon: 'abandon', temps: 'temps écoulé', vie: 'points de vie à 0', commandant: 'dégâts de commandant', poison: 'poison', pioche: 'bibliothèque vide', autre: '', nul: 'nul' };
   const nOff = M.filter(m => inF(m, 1, true) && (m._junk || hidden.has('m:' + m.id))).length;
   for (const it of items) it.res = it.m ? it.m._res : (() => { const s = wl(it.games); return s.w > s.l ? 'W' : s.l > s.w ? 'L' : 'D'; })();
-  const tot = wl(items), cur = use.length === 1 ? use[0] : null;
-  const pick = srcs.length > 1 ? `<div class="ktools" role="group" aria-label="Historique de qui"><label class="pill${S.histP ? ' on' : ''}"><span>Joueur</span><select id="h-p">${[['', 'Toi'], ...srcs.filter(x => !x.mine).map(x => [x.key, x.name]), ['*', 'Tout le groupe']].map(([v, t]) => `<option value="${esc(v)}"${v === S.histP ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>` : '';
+  const tot = wl(items), cur = use.length === 1 || (use.length > 1 && use.every(x => !x.mine && normName(x.name) === normName(use[0].name))) ? use[0] : null;
+  const pick = srcs.length > 1 ? `<div class="ktools" role="group" aria-label="Historique de qui"><label class="pill${S.histP ? ' on' : ''}"><span>Joueur</span><select id="h-p">${[['', 'Toi'], ...srcs.filter((x, i) => !x.mine && srcs.findIndex(y => !y.mine && normName(y.name) === normName(x.name)) === i).map(x => [x.key, x.name]), ['*', 'Tout le groupe']].map(([v, t]) => `<option value="${esc(v)}"${v === S.histP ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>` : '';
   let h = vhead(cur && !cur.mine ? `L'historique de ${esc(cur.name)}` : all ? "L'historique du groupe" : 'Historique', `${plural(items.length, 'match')}${S.showHidden && !(cur && !cur.mine) ? ', non comptés compris' : ' comptés'} : ${tot.w} gagnés, ${tot.l} perdus.${cur && cur.mine ? ' Masque un match (partie contre un ami, test…) pour le retirer des statistiques.' : ' Seuls les matchs comptés de tes amis sont affichés ; eux seuls peuvent les masquer.'}`);
   h += pick;
   if (!items.length) return h + empty('Aucun match pour ce choix.');
