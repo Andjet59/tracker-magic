@@ -622,18 +622,18 @@ function vCartes() {
   const Gd = all.filter(g => g.deck === deck);
   const s = wl(Gd), R = cmdRatings(RF());
   const base = cardRows(Gd, R);
-  const top = base.filter(r => r.seen >= 4 && r.notSeen >= 4 && r.delta != null && !r.cmd && !r.land).sort((a, b) => b.delta - a.delta)[0];
+  const top = null;
   const q = S.cardQ.toLowerCase();
   const PM = powerMap();
   for (const r of base) { const e = PM.get(r.name), i = CINFO.get(r.name) || []; r.pwO = e ? e.pw : null; r.pw = r.pwO ? r.pwO.note : null; r.rel = r.pwO ? r.pwO.rel : null; r.cmc = typeof i[0] === 'number' ? i[0] : null; r.tcls = tyClass(i[2]); }
-  const weak = r => !r.cmd && !r.land && r.pwO && ((r.pw <= 42 && r.rel >= 10) || r.pw <= 35), pil = r => !r.cmd && !r.land && r.pwO && r.pw >= 60 && r.rel >= 10;
+  const weak = r => !r.cmd && !r.land && r.pwO && r.pwO.sure < 0, pil = r => !r.cmd && !r.land && r.pwO && r.pwO.sure > 0;
   const rows = base.filter(r => (!q || r.name.toLowerCase().includes(q)) && r.seen >= S.cardMin && !(S.noLands && r.land));
   const k = S.cs.k, d = S.cs.d;
   rows.sort((a, b) => k === 'name' ? d * a.name.localeCompare(b.name) : (d * ((a[k] ?? -9) - (b[k] ?? -9)) || b.seen - a.seen));
   const cols = [['name', 'Carte', ''], ['pw', 'Puissance', 'n', 'Note de la carte sur 100, d’après toutes les parties du groupe (50 = neutre)'], ['rel', 'Fiabilité', '', 'Nombre de parties derrière la note'], ['seenWr', 'Avec ce deck', 'n', 'Ton winrate avec ce deck dans les parties où tu as vu la carte'], ['ohWr', 'Main de départ', 'n', 'Ton winrate quand la carte était dans ta main de départ'], ['gdWr', 'Piochée', 'n', 'Ton winrate quand tu l’as piochée en cours de partie'], ['cast', 'Jouée quand vue', 'n', 'Part des parties où, après l’avoir vue, tu l’as jouée']];
   const th = cols.map(([key, t, c, tip]) => `<th class="${c}" data-k="${key}"${tip ? ` title="${tip}"` : ''} aria-sort="${k === key ? (d > 0 ? 'ascending' : 'descending') : 'none'}" tabindex="0">${t}${k === key ? (d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('');
-  const body = rows.map(r => `<tr${r.cmd ? ' class="cmdrow"' : ''}><td class="nm"><div class="nmw cp" data-cardpop="${esc(r.name)}" tabindex="0">${thumb(r.name)}<div><span class="cn">${tailPips(r.name, costPips(r.name))}</span>${r.cmd ? '<span class="tag">commandant</span>' : ''}${weak(r) ? '<span class="vd v1">À revoir</span>' : pil(r) ? '<span class="vd v3">Pilier</span>' : ''}<small class="ty">${esc(r.land ? 'Terrain' : tyClassFr(r.tcls) || 'Type inconnu')}${r.cmc != null && !r.land ? ` · coût ${r.cmc}` : ''} · vue ${plural(r.seen, 'fois', 'fois')} (${pc(r.seenPct)} de tes parties)</small></div></div></td><td class="n">${r.pwO ? pwB(r.pwO) : '<small>pas de données</small>'}</td><td>${r.pwO ? `${stars(r.pwO.stars, r.pwO.rel)}<small class="rel">${plural(r.pwO.rel, 'partie')}</small>` : ''}</td><td class="n">${wrB(r.seenWr, r.seenNd)}</td><td class="n">${wrB(r.ohWr, r.ohNd)}</td><td class="n">${wrB(r.gdWr, r.gdNd)}</td><td class="n">${prB(r.cast)}</td></tr>`).join('');
-  const lede = `${plural(s.n, 'partie analysée', 'parties analysées')}, ${pc(s.n ? s.w / s.n : null)} de victoires.${top && top.delta > 0 ? ` La carte qui pèse le plus : <b>${esc(top.name)}</b> (${pts(top.delta)} de winrate quand tu la vois).` : ''}${DNAMES.get(deck) && DNAMES.get(deck).size ? ` Sur endstep : ${dnames(deck)}.` : ''}`;
+  const body = rows.map(r => `<tr${r.cmd ? ' class="cmdrow"' : ''}><td class="nm"><div class="nmw cp" data-cardpop="${esc(r.name)}" tabindex="0">${thumb(r.name)}<div><span class="cn">${tailPips(r.name, costPips(r.name))}</span>${r.cmd ? '<span class="tag">commandant</span>' : ''}${weak(r) ? '<span class="vd v1">À revoir</span>' : pil(r) ? '<span class="vd v3">Pilier</span>' : ''}<small class="ty">${esc(r.land ? 'Terrain' : tyClassFr(r.tcls) || 'Type inconnu')}${r.cmc != null && !r.land ? ` · coût ${r.cmc}` : ''} · vue ${plural(r.seen, 'fois', 'fois')} (${pc(r.seenPct)} de tes parties)</small></div></div></td><td class="n">${r.pwO ? pwB(r.pwO) : '<small>pas de données</small>'}</td><td>${r.pwO ? `${stars(r.pwO.stars, r.pwO.rel)}<small class="rel">${plural(r.pwO.rel, 'partie')} · entre ${r.pwO.lo} et ${r.pwO.hi}</small>` : ''}</td><td class="n">${wrB(r.seenWr, r.seenNd)}</td><td class="n">${wrB(r.ohWr, r.ohNd)}</td><td class="n">${wrB(r.gdWr, r.gdNd)}</td><td class="n">${prB(r.cast)}</td></tr>`).join('');
+  const lede = `${plural(s.n, 'partie analysée', 'parties analysées')}, ${pc(s.n ? s.w / s.n : null)} de victoires.${(t => t ? ` Ta carte la plus sûre : <b>${esc(t.name)}</b> (${t.pwO.note}/100, ${rangeTxt(t.pwO)}).` : ' Aucune carte ne se détache encore de façon sûre : il faut plus de parties.')(base.filter(r => !r.cmd && !r.land && r.pwO && r.pwO.sure > 0).sort((a, b) => b.pwO.lo - a.pwO.lo)[0])}${DNAMES.get(deck) && DNAMES.get(deck).size ? ` Sur endstep : ${dnames(deck)}.` : ''}`;
   const hero = heroPic(deck);
   // choix rapide du deck : tes decks les plus joués, en vignettes
   const mine = DECKS.map(dn => { const gs = all.filter(g => g.deck === dn), x = wl(gs); return { dn, n: x.n, w: x.w }; }).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 8);
@@ -654,11 +654,11 @@ function vCartes() {
   const prog = days.length > 1 ? `<div class="card"><h3>Ta progression, session par session</h3><p class="note">Une colonne par jour joué avec ce deck (${days.length > 13 ? 'les 14 derniers' : 'tous'}) : la hauteur est ton winrate ce jour-là, le chiffre en dessous tes victoires–défaites. Le trait pointillé : 50 %.</p><div class="sess" role="img" aria-label="Winrate par session">${days.map(([dk, gs]) => { const w = gs.filter(g => g.res === 'W').length, r = w / gs.length; return `<div class="ss" title="${esc(new Date(dk + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))} : ${w} victoire${w > 1 ? 's' : ''} sur ${gs.length} (${pc(r)})"><span>${pc(r)}</span><div class="sb"><i class="${r >= .5 ? 'w' : 'l'}" style="height:${Math.max(3, 100 * r).toFixed(1)}%"></i></div><small>${esc(new Date(dk + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }))}<br>${w}–${gs.length - w}</small></div>`; }).join('')}</div></div>` : '';
   // les notes des cartes de ce deck qui ont bougé depuis la dernière session
   const mv = snap && snap.notes ? base.filter(r => !r.land && !r.cmd && r.pwO).map(r => { const o = snap.notes[r.name]; if (!o) return sn > 0 ? { name: r.name, pw: r.pwO, d: null } : null; const dd = r.pw - o[0]; return dd && r.rel > o[1] ? { name: r.name, pw: r.pwO, d: dd } : null; }).filter(Boolean).sort((a, b) => (b.d == null) - (a.d == null) || Math.abs(b.d) - Math.abs(a.d)).slice(0, 10) : [];
-  const moved = mv.length ? `<div class="card"><h3>Tes cartes qui ont bougé depuis ta dernière session</h3><p class="note">Notes de puissance recalculées avec les nouvelles parties du groupe. Clique sur une carte pour sa fiche.</p><div class="sugs">${mv.map(c => `<button type="button" class="sug" data-cardpop="${esc(c.name)}">${thumb(c.name, 'sm')}<span>${esc(c.name)}</span><b>${c.pw.note}</b>${c.d == null ? '<span class="dl nw">nouvelle</span>' : `<span class="dl ${c.d > 0 ? 'up' : 'dn'}">${c.d > 0 ? '+' : '−'}${Math.abs(c.d)}</span>`}</button>`).join('')}</div></div>` : '';
+  const moved = mv.length ? `<div class="card"><h3>Tes cartes qui ont bougé depuis ta dernière session</h3><p class="note">Notes de puissance recalculées avec les nouvelles parties du groupe. Une session déplace souvent une note de quelques points par hasard : seuls les gros écarts répétés comptent. Clique sur une carte pour sa fiche.</p><div class="sugs">${mv.map(c => `<button type="button" class="sug" data-cardpop="${esc(c.name)}">${thumb(c.name, 'sm')}<span>${esc(c.name)}</span><b>${c.pw.note}</b>${c.d == null ? '<span class="dl nw">nouvelle</span>' : `<span class="dl ${c.d > 0 ? 'up' : 'dn'}">${c.d > 0 ? '+' : '−'}${Math.abs(c.d)}</span>`}</button>`).join('')}</div></div>` : '';
   return vhead(esc(deck) + idPips(DECKID.get(deck), 1), lede, hero) + chips + kp + `<div class="dk-two">${prog}${moved}</div>` + `<h3 class="sec">Carte par carte</h3><div class="card"><div class="ktools">${SRCH('c-q', S.cardQ, 'Filtrer par nom')}<label class="pill${S.cardMin ? ' on' : ''}"><span>Vue au moins</span><select id="c-min">${[0, 3, 5, 10, 20].map(v => `<option value="${v}"${S.cardMin === v ? ' selected' : ''}>${v === 0 ? 'toutes' : v + ' fois'}</option>`).join('')}</select></label><label class="pill chk${S.noLands ? ' on' : ''}"><input type="checkbox" id="c-lands"${S.noLands ? ' checked' : ''}> Masquer les terrains</label>${nW || nP ? `<span class="note">${nP ? plural(nP, 'pilier') : ''}${nP && nW ? ' · ' : ''}${nW ? plural(nW, 'carte', 'cartes') + ' à revoir' : ''}</span>` : ''}</div>
     ${rows.length ? `<div class="scroll"><table class="stack sortable pwt" id="c-table"><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div><p class="note">Clique sur une carte pour sa fiche complète, ou sur un titre de colonne pour trier.</p>` : empty('Aucune carte ne correspond.')}</div>
     <details class="card"><summary>Comment lire ce tableau</summary><ul class="help">
-      <li><b>Puissance</b> : la note de la carte sur 100, calculée sur toutes les parties du groupe (50 = une carte neutre). C'est la même note que dans Cartes et Deckbuilding. <b>À revoir</b> : note faible avec assez de parties ; <b>Pilier</b> : 60 ou plus sur au moins 10 parties.</li>
+      <li><b>Puissance</b> : la note de la carte sur 100, calculée sur toutes les parties du groupe (50 = une carte neutre). C'est la même note que dans Cartes et Deckbuilding. <b>Pilier</b> et <b>À revoir</b> : seulement quand toute la fourchette de la note est au-dessus (ou au-dessous) de 50, c’est-à-dire quand l’écart ne peut plus venir du hasard. La fourchette est dans la colonne Fiabilité.</li>
       <li><b>Fiabilité</b> : ★ à partir de 5 parties, ★★ 15, ★★★ 30, ★★★★ 60, ★★★★★ 100. Moins il y a d'étoiles, plus la note peut encore bouger.</li>
       <li><b>Avec ce deck</b> : ton winrate avec ce deck dans les parties où tu as vu la carte (en main ou jouée). « sur 12 » = sur 12 parties.</li>
       <li><b>Main de départ / Piochée</b> : ton winrate quand la carte était dans ta main de départ (après les mulligans), ou arrivée en main pendant la partie.</li>
@@ -676,6 +676,8 @@ function oppRows(Gf) {
 }
 /* ---------- toutes les cartes : les tiennes et celles de tes adversaires ---------- */
 const isDec = g => g.res === 'W' || g.res === 'L';
+// partie express : abandon en 6 tours ou moins (3 par joueur) ; comptée dans les résultats, pas dans les stats de cartes
+const express = g => (g.turns || 0) <= 6 && (g.end === 'abandon' || g.end === 'idle_forfeit');
 const oppDeck = g => g.oppCmd || '';
 const played = c => !!c && c.p != null;
 const SRC = { b: 'mise en jeu sans être lancée', g: 'défaussée ou meulée', x: 'exilée', r: 'révélée', a: 'capacité activée depuis la main' };
@@ -691,9 +693,9 @@ function cmdNames(Gf) { const s = new Set(); for (const g of Gf) for (const x of
    donc battre un deck fort compte plus que battre un deck faible. Un rappel vers la moyenne (lam) garde près de 50 %
    les commandants vus peu de fois. Force affichée = chances de battre un commandant moyen de ces parties. */
 const sigm = x => 1 / (1 + Math.exp(-x));
-const KCARD = 10; // parties fictives « sans effet » ajoutées au score d'une carte : il faut des parties pour s'éloigner de 0
+const KCARD = 30; // parties fictives « sans effet » ajoutées au score d'une carte : une carte change le résultat de quelques points au plus, il faut beaucoup de parties pour s'éloigner de 0
 function cmdRatings(Gf) {
-  const R = new Map(), games = [], lam = 1;
+  const R = new Map(), games = [], lam = 3;
   const ent = k => { let o = R.get(k); if (!o) { o = { name: k, r: 0, se: 1 / Math.sqrt(lam), n: 0, w: 0, nd: 0, me: 0, opp: 0, pilots: new Map() }; R.set(k, o); } return o; };
   for (const g of Gf) {
     const a = g.myCmd, b = g.oppCmd;
@@ -739,6 +741,7 @@ function cardStats(Gf, side, R) {
   const pSide = expWin(R, base);
   const get = n => { let r = m.get(n); if (!r) { r = { name: n, n: 0, me: 0, opp: 0, pg: new Set(), nd: 0, w: 0, e: 0, ev: 0, t: [], casts: 0, x: 0, k: 0, decks: new Map(), seen: 0, src: {} }; m.set(n, r); } return r; };
   for (const g of Gf) {
+    if (express(g)) continue;
     for (const sd of ['me', 'opp']) {
       // rôle : « me » = toi ; « opp » = tout autre joueur (tes adversaires, et les deux joueurs des parties de tes amis)
       const role = g.mine && sd === 'me' ? 'me' : 'opp';
@@ -778,6 +781,7 @@ function handSides(Gf, side, R) {
   };
   const known = cards => !!cards && Object.values(cards).some(c => c && (c.o || c.d != null));
   for (const g of Gf) {
+    if (express(g)) continue;
     const kn = g.flipped ? 'opp' : 'me', cards = kn === 'me' ? g.cards : g.oppCards;
     if (known(cards)) add(g, kn, g.mine !== false && kn === 'me', cards);
     for (const t of g._tw || []) if (known(t.g.cards)) add(t.g, 'me', t.mine, t.g.cards);
@@ -904,12 +908,18 @@ function cardPower(P, h) {
   if (!a && !b) return null;
   const n = (a ? a[1] : 0) + (b ? b[1] : 0), v = ((a ? a[0] * a[1] : 0) + (b ? b[0] * b[1] : 0)) / n;
   const rel = Math.max(a ? a[1] : 0, b ? b[1] : 0);
-  return { v, note: Math.max(0, Math.min(100, Math.round(50 + 200 * v))), rel, stars: STAR_T.filter(t => rel >= t).length, a, b }; // ±10 pts de marge vers 100 parties, ±18 vers 30
+  // marge due au hasard : écart type de chaque score (les deux portent en grande partie sur les mêmes parties, on garde le plus large)
+  const sa = a ? Math.sqrt(P.ev || 0) / (a[1] + KCARD) : 0, sb = b ? Math.sqrt(h.ev || 0) / (b[1] + KCARD) : 0, se = Math.max(sa, sb, 0.25 / (rel + KCARD));
+  const nt = x => Math.max(0, Math.min(100, Math.round(50 + 200 * x))), lo = nt(v - 1.96 * se), hi = nt(v + 1.96 * se);
+  // sure : 1 = au-dessus de 50 même en tenant compte du hasard, -1 = au-dessous, 0 = on ne peut pas encore conclure
+  return { v, note: nt(v), lo, hi, sure: lo > 50 ? 1 : hi < 50 ? -1 : 0, rel, stars: STAR_T.filter(t => rel >= t).length, a, b };
 }
+const rangeTxt = o => o ? `probablement entre ${o.lo} et ${o.hi}` : '';
+const sureWord = o => !o ? '' : o.sure > 0 ? 'au-dessus de la moyenne, c’est établi' : o.sure < 0 ? 'au-dessous de la moyenne, c’est établi' : 'pas encore de conclusion : l’écart peut venir du hasard';
 const STAR_T = [5, 15, 30, 60, 100]; // parties pour 1 à 5 étoiles
 const starsTxt = k => '★'.repeat(k) + '☆'.repeat(5 - k);
-const stars = (k, n) => `<span class="stars" title="Fiabilité : ${plural(n, 'partie')}${k === 5 ? ', solide' : k >= 3 ? ', à confirmer' : ', trop peu pour conclure'}" aria-label="Fiabilité ${k} sur 5">${starsTxt(k)}</span>`;
-const pwB = (o, big) => !o ? '–' : `<span class="wb pwc${big ? ' big' : ''}"><span class="wbt"><b>${o.note}</b><small>/100</small></span><span class="wbb${o.stars < 3 ? ' few' : ''}" aria-hidden="true"><i class="${o.note < 50 ? 'l' : 'w'}" style="width:${Math.max(2, o.note).toFixed(1)}%"></i></span></span>`;
+const stars = (k, n) => `<span class="stars" title="Fiabilité : ${plural(n, 'partie')}${k === 5 ? ', beaucoup de parties, mais une carte peut encore bouger de ±15' : k >= 3 ? ', un indice, pas une preuve' : ', trop peu pour conclure'}" aria-label="Fiabilité ${k} sur 5">${starsTxt(k)}</span>`;
+const pwB = (o, big) => !o ? '–' : `<span class="wb pwc${big ? ' big' : ''}${o.sure ? '' : ' unsure'}" title="Note ${o.note}/100, ${rangeTxt(o)} : ${sureWord(o)}"><span class="wbt"><b>${o.note}</b><small>/100</small></span><span class="wbb${o.stars < 3 ? ' few' : ''}" aria-hidden="true"><i class="${o.note < 50 ? 'l' : 'w'}" style="width:${Math.max(2, o.note).toFixed(1)}%"></i></span></span>`;
 const pwWord = n => n >= 70 ? 'très forte' : n >= 58 ? 'forte' : n > 42 ? 'neutre' : n > 30 ? 'faible' : 'très faible';
 function vCards() {
   const Gf = RF(); // tout le groupe : le filtre « Ton deck » ne s'applique qu'à tes onglets personnels
@@ -922,7 +932,8 @@ function vCards() {
   const tyRe = S.kType && S.kType !== '?' && S.kType !== 'nl' ? new RegExp('\\b' + S.kType + '\\b') : null;
   const tyOk = r => !S.kType || (S.kType === 'nl' ? !r.land : tyRe ? tyRe.test(r.types) : !r.types);
   const verdict = (P, h) => {
-    if (!h || h.seen.nd < 5 || h.cmd || h.land) return ['', 0];
+    // avec peu de parties, ces écarts viennent surtout du hasard : il faut 30 parties avec et 30 sans, et un écart net
+    if (!h || h.seen.nd < 30 || h.ns.nd < 30 || h.cmd || h.land || !(h.ip < 0.05)) return ['', 0];
     if (h.iwd != null && h.ns.nd >= 3 && h.iwd <= -0.08) return ['à surveiller', 1];
     if (h.pwr != null && h.hwr != null && h.pwr - h.hwr >= 0.12 && h.cast < 0.75) return ['forte mais lente', 2];
     if (h.iwd != null && h.ns.nd >= 3 && h.iwd >= 0.05 && h.cast >= 0.75) return ['fiable', 3];
@@ -970,7 +981,7 @@ function vCards() {
   const lim = S.kAll ? rows.length : Math.min(rows.length, 150);
   const body = rows.slice(0, lim).map(r => {
     const open = S.openCard === r.name, ty = typeFr(r.types);
-    const cells = `<td class="n">${pwB(r.pw)}</td><td>${r.pw ? `${stars(r.pw.stars, r.rel)}<small class="rel">${plural(r.rel, 'partie')}</small>` : '–'}</td><td>${r.vt ? `<span class="vd v${r.vk}">${r.vt}</span>` : ''}</td>`;
+    const cells = `<td class="n">${pwB(r.pw)}</td><td>${r.pw ? `${stars(r.pw.stars, r.rel)}<small class="rel">${plural(r.rel, 'partie')} · entre ${r.pw.lo} et ${r.pw.hi}</small>` : '–'}</td><td>${r.vt ? `<span class="vd v${r.vk}">${r.vt}</span>` : ''}</td>`;
     const fiche = open ? cardFiche(r.P || stubRow(r.name), Gf, 1, r.h) : '';
     return `<tr class="pick${open ? ' on' : ''}" data-card="${esc(r.name)}" tabindex="0" aria-expanded="${open}"><td class="nm"><div class="nmw">${thumb(r.name)}<div><span class="cn">${tailPips(r.name, costPips(r.name))}</span>${r.cmd ? '<span class="tag">commandant</span>' : ''}${ty ? `<small class="ty">${esc(ty)}</small>` : ''}</div></div></td>${cells}</tr>${open ? `<tr class="fiche-r"><td class="fiche-c" colspan="${cols.length}" data-l="">${fiche}</td></tr>` : ''}`;
   }).join('');
@@ -981,7 +992,7 @@ function vCards() {
       <li><b>La formule</b> : écart = (victoires − victoires attendues) ÷ (parties + 10), calculé quand la carte est <b>jouée</b> et quand elle est <b>vue en main</b>, puis réuni selon le nombre de parties. Note = 50 + 2 × écart (en victoires pour 100 parties).</li>
       <li><b>Lire la note</b> : 50 = neutre. 70 = environ 10 victoires de plus pour 100 parties. 30 = 10 de moins. Le « + 10 » rend la note prudente : avec peu de parties, elle reste près de 50.</li>
       <li><b>Fiabilité</b> : une étoile de plus à 5, 15, 30, 60 et 100 parties. Moins de ★★★ (30 parties) : simple indice, le hasard peut faire ±20 points. ★★★ et ★★★★ : repère les gros écarts. ★★★★★ (100 parties ou plus) : fiable à environ 10 points près.</li>
-      <li><b>Verdict</b> (au moins 5 parties où elle est vue) : <b>fiable</b> = elle fait gagner et sort presque toujours ; <b>forte mais lente</b> = elle gagne quand elle sort, mais reste souvent bloquée en main ; <b>à surveiller</b> = on gagne moins quand on l'a en main que sans elle.</li>
+      <li><b>Verdict</b> (au moins 30 parties où elle est vue, 30 où elle ne l’est pas, et un écart net) : <b>fiable</b> = elle fait gagner et sort presque toujours ; <b>forte mais lente</b> = elle gagne quand elle sort, mais reste souvent bloquée en main ; <b>à surveiller</b> = on gagne moins quand on l'a en main que sans elle.</li>
       <li>Les replays cachent la main adverse : la partie « vue en main » ne compte que tes mains et celles de tes amis. Le détail (winrates, main de départ, piochée…) est dans la fiche de chaque carte.</li>
       <li>Les deux faces d’une carte double face comptent comme une seule carte, sous le nom de sa face avant.</li></ul></details>`;
   return h;
@@ -1066,8 +1077,8 @@ function vDeck() {
   for (const r of rows) if (cmds.includes(r.name)) r.cmd = true;
   const data = rows.filter(r => r.pw && !r.cmd), spells = data.filter(r => !r.land);
   const wsum = spells.reduce((a, r) => a + r.pw.rel, 0), avgNote = wsum ? Math.round(spells.reduce((a, r) => a + r.pw.note * r.pw.rel, 0) / wsum) : null;
-  const weak = spells.filter(r => (r.pw.note <= 42 && r.pw.rel >= 10) || r.pw.note <= 35).sort((a, b) => a.pw.note - b.pw.note);
-  const strong = spells.filter(r => r.pw.note >= 60 && r.pw.rel >= 10).sort((a, b) => b.pw.note - a.pw.note);
+  const weak = spells.filter(r => r.pw.sure < 0).sort((a, b) => a.pw.note - b.pw.note);
+  const strong = spells.filter(r => r.pw.sure > 0).sort((a, b) => b.pw.note - a.pw.note);
   const title = src ? `Le deck ${esc(src.cmd)} de ${esc(src.who === 'Toi' ? 'toi' : src.who)}` : 'Ta liste';
   if (!cards.length) h += vhead('Analyser un deck', 'Choisis un deck du groupe, ou colle une liste (une carte par ligne, comme l’export de Moxfield, Archidekt ou endstep). Chaque carte reçoit sa note de puissance, calculée sur toutes les parties du groupe.');
   else h += vhead(`${title}${dWR != null ? ` : ${pc(dWR)} de victoires` : ''}${avgNote != null ? `${dWR != null ? ',' : ' :'} puissance moyenne ${avgNote}/100` : ''}`, `${plural(cards.length, 'carte')}${src ? ' vues dans ses replays (la liste complète n’est pas connue : colle-la pour tout analyser)' : ''}, dont ${plural(data.length, 'carte notée', 'cartes notées')} grâce aux parties du groupe. ${weak.length ? `${plural(weak.length, 'carte', 'cartes')} à revoir, ` : 'Aucune carte faible, '}${plural(strong.length, 'pilier', 'piliers')}.${unknown.length ? ` ${plural(unknown.length, 'nom', 'noms')} jamais vu${unknown.length > 1 ? 's' : ''} dans les parties : pas de note.` : ''}`);
@@ -1076,21 +1087,21 @@ function vDeck() {
   if (!cards.length) return h;
   if (!PM.size) return h + empty('Aucune partie du groupe pour noter les cartes.');
   const wrk = dWR != null ? `<div class="kpi"><span>Winrate avec le deck</span><b>${pc(dWR)}</b><small>${plural(dW, 'victoire')} sur ${plural(dg.length, 'partie')}${dk.who !== 'Toi' ? ` (${esc(dk.who)})` : ''}</small></div>` : `<div class="kpi"><span>Winrate avec le deck</span><b>–</b><small>aucune partie de ce commandant</small></div>`;
-  h += `<div class="kpis">${wrk}<div class="kpi"><span>Puissance moyenne</span><b>${avgNote != null ? avgNote : '–'}<small style="display:inline">/100</small></b><small>des sorts notés, 50 = neutre</small></div><div class="kpi"><span>À revoir</span><b>${weak.length}</b><small>note faible et assez de parties</small></div><div class="kpi"><span>Piliers</span><b>${strong.length}</b><small>note de 60 ou plus</small></div></div>`;
+  h += `<div class="kpis">${wrk}<div class="kpi"><span>Puissance moyenne</span><b>${avgNote != null ? avgNote : '–'}<small style="display:inline">/100</small></b><small>des sorts notés, 50 = neutre</small></div><div class="kpi"><span>À revoir</span><b>${weak.length}</b><small>au-dessous de 50, hors hasard</small></div><div class="kpi"><span>Piliers</span><b>${strong.length}</b><small>au-dessus de 50, hors hasard</small></div></div>`;
   // jauge de fiabilité et ce qui a changé depuis la dernière synchro
   const gauge = deckGauge(cards, cmds, PM), snap = loadSnap(), g0 = snap && src && snap.g ? snap.g[src.id] : null;
-  if (gauge != null) h += `<div class="card gauge"><div class="gp-h"><b>Fiabilité des données de ce deck : ${gauge} %</b>${g0 != null && gauge !== g0 ? `<span class="${gauge > g0 ? 'pos' : 'neg'}">${gauge > g0 ? '+' : '−'}${Math.abs(gauge - g0)} % depuis ta dernière synchro</span>` : ''}</div><div class="gp-bar"><i style="width:${gauge}%"></i>${g0 != null && g0 < gauge ? `<i class="old" style="width:${g0}%"></i>` : ''}</div><p class="note">100 % = chaque sort du deck noté sur au moins 100 parties (★★★★★). Chaque synchro du groupe fait monter la jauge : ${gauge < 30 ? 'pour l’instant les notes ne sont que des indices.' : gauge < 70 ? 'les gros écarts sont déjà fiables.' : 'les notes sont solides.'}</p></div>`;
+  if (gauge != null) h += `<div class="card gauge"><div class="gp-h"><b>Fiabilité des données de ce deck : ${gauge} %</b>${g0 != null && gauge !== g0 ? `<span class="${gauge > g0 ? 'pos' : 'neg'}">${gauge > g0 ? '+' : '−'}${Math.abs(gauge - g0)} % depuis ta dernière synchro</span>` : ''}</div><div class="gp-bar"><i style="width:${gauge}%"></i>${g0 != null && g0 < gauge ? `<i class="old" style="width:${g0}%"></i>` : ''}</div><p class="note">100 % = chaque sort du deck noté sur au moins 100 parties (★★★★★). Chaque synchro du groupe fait monter la jauge : ${gauge < 30 ? 'pour l’instant les notes ne sont que des indices.' : gauge < 70 ? 'seuls les très gros écarts sont fiables.' : 'les notes deviennent des indices solides.'}</p></div>`;
   if (snap && !snap.games && S.fresh) h += `<h3 class="sec">Ta première synchro</h3><div class="card fresh"><p class="note">Tes parties sont maintenant en commun avec celles du groupe (${plural(POOL.filter(x => !x._px).length, 'partie')} au total). À chaque nouvelle synchro, cette page te montrera les notes de ton deck qui ont bougé et la jauge qui monte.</p></div>`;
   else if (snap && snap.notes) {
     const ch = cards.map(n => { const e = PM.get(n), o = snap.notes[n]; if (!e || cmds.includes(n) || (CINFO.get(n) || [])[1] === 1) return null; if (!o) return { name: n, pw: e.pw, d: null }; const d = e.pw.note - o[0]; return d && e.pw.rel > o[1] ? { name: n, pw: e.pw, d } : null; }).filter(Boolean).sort((a, b) => (b.d == null) - (a.d == null) || Math.abs(b.d) - Math.abs(a.d)).slice(0, 8);
     const ng = POOL.filter(x => !x._px).length - (snap.games || 0);
-    if (ch.length || S.fresh) h += `<h3 class="sec">Depuis ta dernière synchro</h3><div class="card${S.fresh ? ' fresh' : ''}"><p class="note">${ng > 0 ? `${plural(ng, 'nouvelle partie', 'nouvelles parties')} dans le groupe depuis le ${esc(new Date(snap.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}. ` : ''}${ch.length ? 'Les notes de ce deck qui ont le plus bougé :' : 'Aucune note de ce deck n’a bougé.'}</p>${ch.length ? `<div class="sugs">${ch.map(c => `<button type="button" class="sug" data-cardpop="${esc(c.name)}">${thumb(c.name, 'sm')}<span>${esc(c.name)}</span><b>${c.pw.note}</b>${c.d == null ? '<span class="dl nw">nouvelle</span>' : `<span class="dl ${c.d > 0 ? 'up' : 'dn'}">${c.d > 0 ? '+' : '−'}${Math.abs(c.d)}</span>`}</button>`).join('')}</div>` : ''}</div>`;
+    if (ch.length || S.fresh) h += `<h3 class="sec">Depuis ta dernière synchro</h3><div class="card${S.fresh ? ' fresh' : ''}"><p class="note">${ng > 0 ? `${plural(ng, 'nouvelle partie', 'nouvelles parties')} dans le groupe depuis le ${esc(new Date(snap.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}. ` : ''}${ch.length ? 'Les notes de ce deck qui ont le plus bougé (une session les déplace souvent de quelques points par hasard) :' : 'Aucune note de ce deck n’a bougé.'}</p>${ch.length ? `<div class="sugs">${ch.map(c => `<button type="button" class="sug" data-cardpop="${esc(c.name)}">${thumb(c.name, 'sm')}<span>${esc(c.name)}</span><b>${c.pw.note}</b>${c.d == null ? '<span class="dl nw">nouvelle</span>' : `<span class="dl ${c.d > 0 ? 'up' : 'dn'}">${c.d > 0 ? '+' : '−'}${Math.abs(c.d)}</span>`}</button>`).join('')}</div>` : ''}</div>`;
   }
   const wk = new Set(weak.map(r => r.name)), st = new Set(strong.map(r => r.name));
   const all = [...rows].sort((a, b) => (b.pw ? b.pw.note : -1) - (a.pw ? a.pw.note : -1) || a.name.localeCompare(b.name));
   const dCell = n => { const o = inG.get(n); return o ? wrB(o.w / o.n, o.n) : '<small>–</small>'; };
-  h += `<h3 class="sec">Les cartes du deck</h3><div class="card"><div class="scroll"><table class="stack pwt" id="d-table"><thead><tr><th>Carte</th><th class="n">Puissance</th><th>Fiabilité</th><th class="n" title="Winrate de ${dk ? esc(dk.who === 'Toi' ? 'toi' : dk.who) : 'ce joueur'} avec ce deck, dans les parties où la carte est passée en main ou a été jouée">Avec ce deck</th></tr></thead><tbody>${all.map(r => `<tr data-cardpop="${esc(r.name)}" tabindex="0" class="dkr"><td class="nm"><div class="nmw">${thumb(r.name)}<div><span class="cn">${tailPips(r.name, costPips(r.name))}</span>${r.cmd ? '<span class="tag">commandant</span>' : ''}${wk.has(r.name) ? '<span class="vd v1">À revoir</span>' : st.has(r.name) ? '<span class="vd v3">Pilier</span>' : ''}<small class="ty">${esc(tyClassFr(r.cls)) || 'Type inconnu'}${r.cmc != null && !r.land ? ` · coût ${r.cmc}` : ''}</small></div></div></td><td class="n">${r.pw ? pwB(r.pw) : '<small>pas de données</small>'}</td><td>${r.pw ? `${stars(r.pw.stars, r.pw.rel)}<small class="rel">${plural(r.pw.rel, 'partie')}</small>` : ''}</td><td class="n">${dCell(r.name)}</td></tr>`).join('')}${unknown.map(n => `<tr><td class="nm"><span class="cn">${esc(n)}</span></td><td class="n"><small>jamais vue</small></td><td></td><td></td></tr>`).join('')}</tbody></table></div></div>`;
-  h += `<details class="card"><summary>Comment ça marche</summary><ul class="help"><li>Chaque carte reçoit sa <b>note de puissance</b> (onglet Cartes) : victoires en plus ou en moins que prévu quand elle est jouée ou vue en main, sur toutes les parties du groupe, quel que soit le deck. 50 = neutre.</li><li><b>À revoir</b> : note de 42 ou moins avec au moins 10 parties, ou 35 ou moins. <b>Piliers</b> : 60 ou plus avec au moins 10 parties. Regarde les étoiles : tant qu'une carte n'a pas ★★★ (30 parties), ce n'est qu'un indice.</li><li><b>Avec ce deck</b> : le winrate du joueur avec ce deck dans les parties où la carte est passée en main ou a été jouée. Contrairement à la note, il ne compte que ce deck : peu de parties, donc à prendre avec prudence.</li><li>Une note dépend des parties où la carte est passée : plus vous synchronisez, plus elle est fiable. Les terrains et le commandant ne comptent ni dans la moyenne ni dans les cartes à revoir : leur note est dans le tableau.</li></ul></details>`;
+  h += `<h3 class="sec">Les cartes du deck</h3><div class="card"><div class="scroll"><table class="stack pwt" id="d-table"><thead><tr><th>Carte</th><th class="n">Puissance</th><th>Fiabilité</th><th class="n" title="Winrate de ${dk ? esc(dk.who === 'Toi' ? 'toi' : dk.who) : 'ce joueur'} avec ce deck, dans les parties où la carte est passée en main ou a été jouée">Avec ce deck</th></tr></thead><tbody>${all.map(r => `<tr data-cardpop="${esc(r.name)}" tabindex="0" class="dkr"><td class="nm"><div class="nmw">${thumb(r.name)}<div><span class="cn">${tailPips(r.name, costPips(r.name))}</span>${r.cmd ? '<span class="tag">commandant</span>' : ''}${wk.has(r.name) ? '<span class="vd v1">À revoir</span>' : st.has(r.name) ? '<span class="vd v3">Pilier</span>' : ''}<small class="ty">${esc(tyClassFr(r.cls)) || 'Type inconnu'}${r.cmc != null && !r.land ? ` · coût ${r.cmc}` : ''}</small></div></div></td><td class="n">${r.pw ? pwB(r.pw) : '<small>pas de données</small>'}</td><td>${r.pw ? `${stars(r.pw.stars, r.pw.rel)}<small class="rel">${plural(r.pw.rel, 'partie')} · entre ${r.pw.lo} et ${r.pw.hi}</small>` : ''}</td><td class="n">${dCell(r.name)}</td></tr>`).join('')}${unknown.map(n => `<tr><td class="nm"><span class="cn">${esc(n)}</span></td><td class="n"><small>jamais vue</small></td><td></td><td></td></tr>`).join('')}</tbody></table></div></div>`;
+  h += `<details class="card"><summary>Comment ça marche</summary><ul class="help"><li>Chaque carte reçoit sa <b>note de puissance</b> (onglet Cartes) : victoires en plus ou en moins que prévu quand elle est jouée ou vue en main, sur toutes les parties du groupe, quel que soit le deck. 50 = neutre.</li><li><b>À revoir</b> et <b>Piliers</b> : seulement quand toute la fourchette de la note est au-dessous (ou au-dessus) de 50, donc quand l’écart ne peut plus venir du hasard. Une carte change le résultat de quelques points au plus : il faut souvent plus de 100 parties pour en être sûr.</li><li><b>Avec ce deck</b> : le winrate du joueur avec ce deck dans les parties où la carte est passée en main ou a été jouée. Contrairement à la note, il ne compte que ce deck : peu de parties, donc à prendre avec prudence.</li><li>Une note dépend des parties où la carte est passée : plus vous synchronisez, plus elle est fiable. Les terrains et le commandant ne comptent ni dans la moyenne ni dans les cartes à revoir : leur note est dans le tableau.</li></ul></details>`;
   return h;
 }
 
@@ -1249,16 +1260,22 @@ function vAnalyse() {
     D(3, 'Jour de la semaine', bucket(Gf, g => days[new Date(g._t).getDay()], ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']))
   ];
   // le facteur qui fait le plus varier le winrate (groupes d'au moins 5 parties)
-  let top = null;
+  let top = null, nTest = 0;
+  // facteurs qui dépendent du déroulé de la partie : des conséquences, pas des causes ; ils restent dans les tableaux, pas en titre
+  const AFTER = /premiers tours|commandant|Durée/i;
   for (const df of defs) {
     const r = df.rows.map(([k, l]) => [k, wl(l)]).filter(([, s]) => s.n >= 5); if (r.length < 2) continue;
     r.sort((a, b) => a[1].w / a[1].n - b[1].w / b[1].n);
     const lo = r[0], hi = r[r.length - 1], p = pval(hi[1].w, hi[1].n, lo[1].w, lo[1].n);
-    if (p != null && p < 0.2 && (!top || p < top.p)) top = { df, lo, hi, p };
+    if (AFTER.test(df.title)) continue;
+    nTest += r.length - 1;
+    if (p != null && (!top || p < top.p)) top = { df, lo, hi, p };
   }
+  // en testant beaucoup de facteurs, l'un d'eux sort toujours par hasard : le seuil est divisé par le nombre de comparaisons
+  if (top && !(top.p < 0.05 / Math.max(1, nTest))) top = null;
   const wrS = x => pc(x[1].w / x[1].n);
-  let h = top ? vhead(`Ce qui pèse le plus : ${esc(top.df.title.charAt(0).toLowerCase() + top.df.title.slice(1))}`, `<b>${wrS(top.hi)}</b> de victoires pour «\u00a0${esc(top.hi[0])}\u00a0» (${plural(top.hi[1].n, 'partie')}), contre <b>${wrS(top.lo)}</b> pour «\u00a0${esc(top.lo[0])}\u00a0» (${plural(top.lo[1].n, 'partie')}).${top.p < 0.05 ? ' La différence est nette.' : ' C’est une tendance, à confirmer avec plus de parties.'}`)
-    : vhead('Ce qui fait varier ton winrate', `Aucun facteur ne se détache encore nettement sur ${plural(Gf.length, 'partie')}.`);
+  let h = top ? vhead(`Ce qui pèse le plus : ${esc(top.df.title.charAt(0).toLowerCase() + top.df.title.slice(1))}`, `<b>${wrS(top.hi)}</b> de victoires pour «\u00a0${esc(top.hi[0])}\u00a0» (${plural(top.hi[1].n, 'partie')}), contre <b>${wrS(top.lo)}</b> pour «\u00a0${esc(top.lo[0])}\u00a0» (${plural(top.lo[1].n, 'partie')}). La différence reste nette même en tenant compte de tous les facteurs testés.`)
+    : vhead('Ce qui fait varier ton winrate', `Aucun facteur ne se détache encore de façon sûre sur ${plural(Gf.length, 'partie')}. Les écarts des tableaux ci-dessous peuvent venir du hasard : fie-toi aux bandes, pas aux points.`);
   h += '<p class="note">Dans chaque tableau, le point est ton winrate et la bande montre où se situe probablement ta vraie valeur (intervalle de confiance à 95 %). Moins il y a de parties, plus elle est large.</p>';
   const SECS = ['Le début de partie', 'Tes premiers tours', 'Les commandants', 'Le contexte'];
   SECS.forEach((t, i) => { const cards = defs.filter(df => df.sec === i).map(df => facet(df.title, df.rows, df.note)).join(''); if (cards) h += `<h3 class="sec">${t}</h3><div class="cols">${cards}</div>`; });
